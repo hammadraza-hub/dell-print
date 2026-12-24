@@ -126,7 +126,7 @@ npm.cmd run android
 
 Expo generates the native folders from `app.json`. To generate an Android
 Studio project after cloning, run `npx expo prebuild --platform android`.
-The Android and iOS identifiers are set to `com.dellprint.app` for
+The Android and iOS identifiers are set to `printer.printerscanner.mobileprint` for
 development. Confirm the identifiers and configure your own signing
 credentials before publishing.
 

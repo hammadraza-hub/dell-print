@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dell Print",
+    "name": "Print Studio",
     "slug": "dell-print",
     "version": "1.0.1",
     "icon": "./assets/icon.png",
@@ -9,11 +9,11 @@
       "ios"
     ],
     "android": {
-      "package": "com.dellprint.app",
+      "package": "printer.printerscanner.mobileprint",
       "versionCode": 2
     },
     "ios": {
-      "bundleIdentifier": "com.dellprint.app",
+      "bundleIdentifier": "printer.printerscanner.mobileprint",
       "supportsTablet": true
     },
     "plugins": [

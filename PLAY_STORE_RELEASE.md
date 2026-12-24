@@ -4,8 +4,8 @@ This guide is for publishing **Dell Print** on Google Play using the signed EAS 
 
 ## Project details
 
-- App name: `Dell Print`
-- Package name: `com.dellprint.app`
+- Launch/app name: `Print Studio`
+- Package/bundle ID: `printer.printerscanner.mobileprint`
 - Expo/EAS project: `@hammadraza08s-team/dell-print`
 - EAS project ID: `7c6b02be-a5aa-41c1-bc07-97e520afdd4b`
 - Production build profile: `production`
@@ -23,13 +23,13 @@ This guide is for publishing **Dell Print** on Google Play using the signed EAS 
 
 1. In Play Console select **Create app**.
 2. Use:
-   - App name: `Dell Print`
+   - App name: `Print Studio`
    - Default language: English (United States)
    - App or game: **App**
    - Free or paid: choose the intended business model
    - Contact email: use an email that will be monitored
 3. Accept the declarations and click **Create app**.
-4. Confirm that the package/application ID is `com.dellprint.app`.
+4. Confirm that the package/application ID is `printer.printerscanner.mobileprint`.
 
 Google's setup guide: [Create and set up your app](https://support.google.com/googleplay/android-developer/answer/9859152).
 
