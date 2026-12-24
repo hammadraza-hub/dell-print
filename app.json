@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Dell Print",
+    "slug": "dell-print",
+    "version": "1.0.1",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "android": {
+      "package": "com.dellprint.app",
+      "versionCode": 2
+    },
+    "ios": {
+      "bundleIdentifier": "com.dellprint.app",
+      "supportsTablet": true
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/printer.png",
+          "imageWidth": 90
+        }
+      ],
+      "expo-font",
+      ["expo-camera", { "cameraPermission": "Scan documents and QR codes.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
+      "expo-sharing",
+      ["expo-image-picker", {
+        "cameraPermission": "Take a picture of a document to print it.",
+        "microphonePermission": false,
+        "photosPermission": false
+      }]
+    ]
+  }
+}
