@@ -25,13 +25,28 @@
         }
       ],
       "expo-font",
-      ["expo-camera", { "cameraPermission": "Scan documents and QR codes.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan documents and QR codes.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
       "expo-sharing",
-      ["expo-image-picker", {
-        "cameraPermission": "Take a picture of a document to print it.",
-        "microphonePermission": false,
-        "photosPermission": false
-      }]
-    ]
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a picture of a document to print it.",
+          "microphonePermission": false,
+          "photosPermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7c6b02be-a5aa-41c1-bc07-97e520afdd4b"
+      }
+    }
   }
 }
