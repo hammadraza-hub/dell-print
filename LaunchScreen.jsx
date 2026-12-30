@@ -1,16 +1,19 @@
+import { useTranslation } from './localization'
 import colors from './colors'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import BrandLogo from './BrandLogo'
 import * as SplashScreen from 'expo-splash-screen'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
-export default function LaunchScreen({ onFinish }) {
+export default function LaunchScreen({ ready, onFinish }) {
+  const t = useTranslation()
   const { width, height } = useWindowDimensions()
   const unit = Math.min(width / 360, height / 650, 1.22)
   const slide = useRef(new Animated.Value(0)).current
   const opacity = useRef(new Animated.Value(1)).current
+  const [delayElapsed, setDelayElapsed] = useState(false)
 
   useEffect(() => {
     const sweep = Animated.loop(Animated.sequence([1, 0].map(toValue =>
@@ -19,18 +22,21 @@ export default function LaunchScreen({ onFinish }) {
       })
     )))
     sweep.start()
-    const exit = Animated.sequence([
-      Animated.delay(1850),
-      Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true }),
-    ])
+    const timer = setTimeout(() => setDelayElapsed(true), 1850)
+    return () => {
+      clearTimeout(timer)
+      sweep.stop()
+    }
+  }, [slide])
+
+  useEffect(() => {
+    if (!ready || !delayElapsed) return
+    const exit = Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true })
     exit.start(({ finished }) => {
       if (finished) onFinish()
     })
-    return () => {
-      exit.stop()
-      sweep.stop()
-    }
-  }, [onFinish, opacity, slide])
+    return () => exit.stop()
+  }, [ready, delayElapsed, onFinish, opacity])
 
   return (
     <Animated.View style={[styles.screen, { opacity }]} onLayout={() => SplashScreen.hide()}>
@@ -43,12 +49,12 @@ export default function LaunchScreen({ onFinish }) {
           </Text>
         </View>
         <Text allowFontScaling={false} style={[styles.tagline, { fontSize: 13.3 * unit, lineHeight: 18 * unit, marginTop: 18 * unit }]}>
-          Print smarter, scan faster
+          {ready ? t('tagline') : ''}
         </Text>
       </View>
       <View style={[styles.footer, { bottom: Math.max(height * 0.086, 24) }]}>
         <Text allowFontScaling={false} style={[styles.loading, { fontSize: 12 * unit, lineHeight: 16 * unit, marginBottom: 24 * unit }]}>
-          Loading...
+          {ready ? t('loading') : ''}
         </Text>
         <View accessibilityRole="progressbar" style={[styles.track, { width: 136 * unit, height: 3.8 * unit }]}>
           <Animated.View style={[styles.bar, {

@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Image, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
@@ -9,26 +10,27 @@ import colors from './colors'
 const ocr = requireOptionalNativeModule('ImageOcr')
 const scripts = { latin: 'English / Latin', devanagari: 'हिन्दी', japanese: '日本語' }
 
-async function saveText(text) {
+async function saveText(text, t) {
   const folder = await Directory.pickDirectoryAsync()
   const file = new File(Paths.cache, 'OCR-' + Date.now() + '.txt')
   file.create()
   try {
     await file.write(text)
     await file.copy(folder)
-    Alert.alert('Saved', file.name + ' saved to the selected folder.')
+    Alert.alert(t('saved'), file.name)
   } finally {
     removeTemporary(file.uri)
   }
 }
 
-async function copyText(text) {
+async function copyText(text, t) {
   const Clipboard = require('expo-clipboard')
   await Clipboard.setStringAsync(text, { ios: { localOnly: true }, android: { isSensitive: true } })
-  Alert.alert('Copied', 'Text copied to the clipboard.')
+  Alert.alert(t('copied'))
 }
 
 export default function OcrTool({ Action, busy, run, onPrint, setProgress }) {
+  const t = useTranslation()
   const [script, setScript] = useState('latin')
   const [scan, setScan] = useState(null)
   const [text, setText] = useState('')
@@ -44,7 +46,7 @@ export default function OcrTool({ Action, busy, run, onPrint, setProgress }) {
   }, [scan?.uri])
 
   async function recognize(uri) {
-    setProgress('Reading text…')
+    setProgress(t('working'))
     let result
     try {
       result = (await ocr.recognize(uri, script)).trim()
@@ -66,7 +68,7 @@ export default function OcrTool({ Action, busy, run, onPrint, setProgress }) {
     const options = { mediaTypes: ['images'], quality: 1 }
     const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options)
     if (result.canceled || closed.current) return
-    setProgress('Preparing image…')
+    setProgress(t('working'))
     const photo = await preparePhoto(result.assets[0])
     try {
       if (!closed.current) await recognize(photo.uri)
@@ -78,14 +80,14 @@ export default function OcrTool({ Action, busy, run, onPrint, setProgress }) {
   }
 
   if (!ocr) {
-    return <Text style={styles.body}>OCR Image needs a native app build with text recognition. It is unavailable in Expo Go.</Text>
+    return <Text style={styles.body}>{t('native')}</Text>
   }
 
   return (
     <>
-      <Text style={styles.body}>Read printed text from a photo on this device. For best results, keep the text upright and in focus.</Text>
+      <Text style={styles.body}>{t('ocrHint')}</Text>
       {Platform.OS === 'android' && (
-        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Text script">
+        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={t('script')}>
           {Object.entries(scripts).map(([key, label]) => (
             <Pressable key={key} disabled={busy} onPress={() => setScript(key)}
               accessibilityRole="radio" accessibilityState={{ checked: key === script, disabled: busy }}
@@ -96,30 +98,30 @@ export default function OcrTool({ Action, busy, run, onPrint, setProgress }) {
         </View>
       )}
       <View style={styles.row}>
-        <Action label="Choose photo" disabled={busy} onPress={() => run(() => pick(false))} />
-        <Action label="Take photo" secondary disabled={busy} onPress={() => run(() => pick(true))} />
+        <Action label={t('pickPhoto')} disabled={busy} onPress={() => run(() => pick(false))} />
+        <Action label={t('takePhoto')} secondary disabled={busy} onPress={() => run(() => pick(true))} />
       </View>
       {scan && (
         <>
-          <Image source={{ uri: scan.uri }} accessibilityLabel="Selected image" style={styles.preview}
+          <Image source={{ uri: scan.uri }} accessibilityLabel={t('preview')} style={styles.preview}
             resizeMode="contain" resizeMethod="resize" />
           {scan.script !== script && (
-            <Action label={'Read again · ' + scripts[script]} disabled={busy} onPress={() => run(() => recognize(scan.uri))} />
+            <Action label={t('again') + ' · ' + scripts[script]} disabled={busy} onPress={() => run(() => recognize(scan.uri))} />
           )}
           {scan.original ? (
             <>
-              <Text style={styles.title}>Recognized text</Text>
-              <TextInput accessibilityLabel="Recognized text" multiline editable={!busy} autoCorrect={false}
+              <Text style={styles.title}>{t('recognized')}</Text>
+              <TextInput accessibilityLabel={t('recognized')} multiline editable={!busy} autoCorrect={false}
                 style={styles.editor} value={text} onChangeText={setText} />
               <View style={styles.row}>
-                <Action label="Copy" disabled={disabled} onPress={() => run(() => copyText(text))} />
-                <Action label="Share" secondary disabled={disabled} onPress={() => run(() => Share.share({ message: text }))} />
-                <Action label="Print" secondary disabled={disabled} onPress={() => run(() => onPrint(text))} />
+                <Action label={t('copy')} disabled={disabled} onPress={() => run(() => copyText(text, t))} />
+                <Action label={t('share')} secondary disabled={disabled} onPress={() => run(() => Share.share({ message: text }))} />
+                <Action label={t('print')} secondary disabled={disabled} onPress={() => run(() => onPrint(text))} />
               </View>
-              <Action label="Save as .txt" secondary disabled={disabled} onPress={() => run(() => saveText(text))} />
+              <Action label={t('saveFolder') + ' (.txt)'} secondary disabled={disabled} onPress={() => run(() => saveText(text, t))} />
             </>
           ) : (
-            <Text accessibilityLiveRegion="polite" style={styles.body}>No text found. Try a closer photo with better lighting.</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.body}>{t('ocrError')}</Text>
           )}
         </>
       )}

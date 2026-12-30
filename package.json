@@ -4,6 +4,7 @@
   "private": true,
   "main": "index.js",
   "scripts": {
+    "check:locales": "node scripts/check-locales.cjs",
     "theme:assets": "node scripts/theme-assets.cjs",
     "start": "expo start",
     "android": "expo run:android",

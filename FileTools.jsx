@@ -1,3 +1,5 @@
+import { localizedError } from './localization/errors'
+import { useTranslation } from './localization'
 import colors from './colors'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -6,6 +8,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { Directory, File, Paths } from 'expo-file-system'
 import * as Print from './printHistory'
 import * as Sharing from 'expo-sharing'
+import { removeTemporary } from './imageFiles'
 import { loadPdf, photosToPdf, preparePages } from './pdfPages'
 import { convertPdf, inspectPdf, pdfImagesAvailable } from './pdfImages'
 import SignTool from './SignTool'
@@ -14,28 +17,31 @@ import WebPrintTool from './WebPrintTool'
 import CloudFiles from './CloudFiles'
 import PdfPasswordTool from './PdfPasswordTool'
 
-const fileHints = {
-  documents: 'Choose a PDF to print or share from Files.',
-}
+const fileHints = { documents: 'documentsHint' }
 
 const entryHints = {
-  text: 'Type or paste the text you want to print.',
-  contacts: 'Choose a phone contact or enter details below. Review and edit before printing.',
+  text: 'textHint',
+  contacts: 'contactPermission',
 }
 
-function savePdf(name, bytes) {
+async function savePdf(name, bytes) {
   const file = new File(Paths.cache, name)
   file.create()
-  file.write(bytes)
+  try {
+    await file.write(bytes)
+  } catch (error) {
+    removeTemporary(file.uri)
+    throw error
+  }
   return { name, uri: file.uri, mimeType: 'application/pdf' }
 }
 
 const editing = {
-  pdfImage: ['Pages (leave blank for all)', '1, 3 or 2-4'],
-  layout: ['Pages in print order', '3, 1, 2 or 1-3'],
-  split: ['Split after page', 'Page number'],
-  delete: ['Pages to remove', '1, 3 or 2-4'],
-  merge: ['Select at least two PDFs in the order you want to combine them.'],
+  pdfImage: ['optionalPages', '1, 3, 2-4'],
+  layout: ['pageOrder', '3, 1, 2'],
+  split: ['splitAfter', '1'],
+  delete: ['deletePages', '1, 3, 2-4'],
+  merge: ['atLeastTwo'],
 }
 
 function Action({ label, onPress, disabled, secondary }) {
@@ -60,6 +66,7 @@ async function printFile(asset) {
 }
 
 export default function FileTools({ tool, section, files, onHome, onFiles, onUnlock }) {
+  const t = useTranslation()
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [progress, setProgress] = useState('')
@@ -110,7 +117,7 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
     })
     if (result.canceled) return
     const bytes = await photosToPdf(result.assets)
-    const file = savePdf('Photos-' + Date.now() + '.pdf', bytes)
+    const file = await savePdf('Photos-' + Date.now() + '.pdf', bytes)
     if (id === 'photo') return printFile(file)
     onFiles([file])
   }
@@ -121,7 +128,7 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
     try {
       await task()
     } catch (error) {
-      if (!/cancel|did not complete/i.test(error.message)) Alert.alert('Dell Print', error.message)
+      if (error.localized || !/cancel|did not complete/i.test(error.message)) Alert.alert('Dell Print', t.error(error))
     } finally {
       setBusy(false)
       setProgress('')
@@ -154,16 +161,22 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
 
   async function create() {
     if (toImages) {
-      const images = await convertPdf(inputs[0], pages, setProgress, () => cancelled.current)
+      const images = await convertPdf(inputs[0], pages, (current, total) => setProgress(t('working') + ' ' + t.number(current) + '/' + t.number(total)), () => cancelled.current)
       if (images.length && !cancelled.current) onFiles(images)
       return
     }
     const results = await preparePages(id, inputs.map(input => input.pdf), pages)
     const timestamp = Date.now()
-    const copies = results.map((bytes, index) => {
-      const name = tool.title + '-' + timestamp + (results.length > 1 ? '-' + (index + 1) : '') + '.pdf'
-      return savePdf(name, bytes)
-    })
+    const copies = []
+    try {
+      for (const [index, bytes] of results.entries()) {
+        const name = tool.id + '-' + timestamp + (results.length > 1 ? '-' + (index + 1) : '') + '.pdf'
+        copies.push(await savePdf(name, bytes))
+      }
+    } catch (error) {
+      for (const copy of copies) removeTemporary(copy.uri)
+      throw error
+    }
     onFiles(copies)
   }
 
@@ -171,20 +184,20 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
     const folder = await Directory.pickDirectoryAsync()
     const images = files.filter(file => file.batch === batch)
     for (const [index, image] of images.entries()) {
-      setProgress(`Saving image ${index + 1} of ${images.length}…`)
+      setProgress(t('saving') + ' ' + t.number(index + 1) + '/' + t.number(images.length))
       try {
         await new File(image.uri).copy(folder)
       } catch {
-        throw new Error(`Saved ${index} of ${images.length} images. Check available storage or choose a different folder to avoid duplicate names.`)
+        throw localizedError(t('saveError') + ' (' + t.number(index) + '/' + t.number(images.length) + ')')
       }
     }
-    Alert.alert('Saved', images.length === 1 ? 'Image saved to the selected folder.' : `${images.length} images saved to the selected folder.`)
+    Alert.alert(t('saved'), t.number(images.length) + ' × PNG')
   }
 
   async function saveCopy(file) {
     const folder = await Directory.pickDirectoryAsync()
     await new File(file.uri).copy(folder)
-    Alert.alert('Saved', file.name + ' saved to the selected folder.')
+    Alert.alert(t('saved'), file.name)
   }
 
   async function capture() {
@@ -207,22 +220,22 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
         ) : id === 'ocr' ? (
           <OcrTool Action={Action} busy={busy} run={run} onPrint={printText} setProgress={setProgress} />
         ) : toImages && !pdfImagesAvailable ? (
-          <Text style={styles.body}>PDF to Image needs the latest native app build. It is unavailable in Expo Go.</Text>
+          <Text style={styles.body}>{t('native')}</Text>
         ) : edit ? (
           <>
-            <Text style={styles.body}>{toImages ? 'Convert each page to a PNG image. Save or share the images from Files.' : id === 'merge' ? edit[0] : 'Choose a PDF. Changes are saved to a new copy.'}</Text>
-            <Action label={id === 'merge' ? 'Choose PDFs' : 'Choose PDF'} disabled={busy} onPress={() => run(pick)} />
+            <Text style={styles.body}>{toImages ? t('pdfImageHint') : id === 'merge' ? t(edit[0]) : t('copyHint')}</Text>
+            <Action label={t(id === 'merge' ? 'pickPdfs' : 'pickPdf')} disabled={busy} onPress={() => run(pick)} />
             {inputs.map(({ name, count }, i) => (
-              <Text key={i} style={styles.title}>{name} · {count} {count === 1 ? 'page' : 'pages'}</Text>
+              <Text key={i} style={styles.title}>{name} · {t('pages')} {t.number(count)}</Text>
             ))}
             {inputs.length > 0 && id !== 'merge' && (
               <>
-                <Text style={styles.body}>{edit[0]}</Text>
-                <TextInput editable={!busy} style={styles.input} accessibilityLabel={edit[0]} placeholder={edit[1]}
+                <Text style={styles.body}>{t(edit[0])}</Text>
+                <TextInput editable={!busy} style={styles.input} accessibilityLabel={t(edit[0])} placeholder={edit[1]}
                   placeholderTextColor={colors.files.placeholder} value={pages} onChangeText={setPages} />
               </>
             )}
-            {inputs.length > 0 && <Action label={toImages ? 'Convert to PNG' : id === 'split' ? 'Create two PDFs' : 'Create PDF'}
+            {inputs.length > 0 && <Action label={t(toImages ? 'png' : id === 'split' ? 'split' : 'createPdf')}
               disabled={busy} onPress={() => run(create)} />}
           </>
         ) : id === 'web' ? (
@@ -232,32 +245,32 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
             setProgress={setProgress} onFiles={onFiles} />
         ) : entryHints[id] ? (
           <>
-            <Text style={styles.body}>{entryHints[id]}</Text>
-            {id === 'contacts' && <Action label="Choose contact" disabled={busy} onPress={() => run(pickContact)} />}
-            <TextInput accessibilityLabel={tool.title} style={[styles.input, styles.editor]}
+            <Text style={styles.body}>{t(entryHints[id])}</Text>
+            {id === 'contacts' && <Action label={t('pickContact')} disabled={busy} onPress={() => run(pickContact)} />}
+            <TextInput accessibilityLabel={t(tool.title)} style={[styles.input, styles.editor]}
               value={entry} onChangeText={setEntry} multiline editable={!busy} autoCorrect={id !== 'contacts'}
-              placeholder={tool.title} placeholderTextColor={colors.files.placeholder} />
-            <Action label="Print" disabled={busy || !entry.trim()} onPress={() => run(() => printText(entry))} />
+              placeholder={t(tool.title)} placeholderTextColor={colors.files.placeholder} />
+            <Action label={t('print')} disabled={busy || !entry.trim()} onPress={() => run(() => printText(entry))} />
           </>
         ) : id === 'photo' || id === 'imagePdf' ? (
           <>
-            <Text style={styles.body}>{id === 'photo' ? 'Print one photo per page.' : 'Choose photos in page order. Your PDF will appear in Files.'}</Text>
-            <Action label="Choose photos" disabled={busy} onPress={() => run(pickPhotos)} />
+            <Text style={styles.body}>{t(id === 'photo' ? 'onePerPage' : 'imagePdfHint')}</Text>
+            <Action label={t('pickPhotos')} disabled={busy} onPress={() => run(pickPhotos)} />
           </>
         ) : camera ? (
           <>
-            <Text style={styles.body}>Photograph a document, then print or share it from Files.</Text>
-            <Action label="Open camera" disabled={busy} onPress={() => run(capture)} />
+            <Text style={styles.body}>{t('cameraHint')}</Text>
+            <Action label={t('camera')} disabled={busy} onPress={() => run(capture)} />
           </>
         ) : browser ? (
           <>
-            <Text style={styles.body}>{fileHints[id] || 'Open a PDF, JPEG or PNG. Files in this list are temporary. Use Share to keep a copy.'}</Text>
-            <Action label="Choose file" disabled={busy} onPress={() => run(pick)} />
+            <Text style={styles.body}>{t(fileHints[id] || 'tempFiles')}</Text>
+            <Action label={t('pickFile')} disabled={busy} onPress={() => run(pick)} />
           </>
         ) : (
-          <Text style={styles.body}>{tool.title} is a design preview. This tool is not connected yet.</Text>
+          <Text style={styles.body}>{t('unavailable')}</Text>
         )}
-        {busy && <Text style={styles.body} accessibilityLiveRegion="polite">{progress || 'Working…'}</Text>}
+        {busy && <Text style={styles.body} accessibilityLiveRegion="polite">{progress || t('working')}</Text>}
       </View>
   )
 
@@ -266,26 +279,24 @@ export default function FileTools({ tool, section, files, onHome, onFiles, onUnl
       contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled"
       scrollEnabled={!dragging} automaticallyAdjustKeyboardInsets initialNumToRender={4} windowSize={5}
       ListHeaderComponent={controls}
-      ListFooterComponent={<Action label="Back to Home" secondary onPress={onHome} />}
+      ListFooterComponent={<Action label={t('home')} secondary onPress={onHome} />}
       renderItem={({ item: file, index }) => (
         <View style={styles.panel}>
           {file.batch && file.batch !== files[index - 1]?.batch && (
-            <Action label={files[index + 1]?.batch === file.batch ? 'Save all images to folder' : 'Save image to folder'}
+            <Action label={t(files[index + 1]?.batch === file.batch ? 'saveAll' : 'saveFolder')}
               disabled={busy} onPress={() => run(() => saveImages(file.batch))} />
           )}
           <Text style={styles.title}>{file.name}</Text>
           {(file.batch || (file.signed && file.mimeType === 'image/png')) && <Image source={{ uri: file.uri }} resizeMode="contain" resizeMethod="resize"
             style={styles.preview} accessibilityLabel={file.name} />}
-          {file.passwordCopy && <Text style={styles.body}>{file.locked
-            ? 'Locked PDF. A password is required to open this copy.'
-            : 'Unlocked PDF. Anyone with this copy can open it.'}</Text>}
-          {(file.signed || file.passwordCopy) && <Action label={file.signed ? 'Save signed copy to folder' : 'Save PDF to folder'}
+          {file.passwordCopy && <Text style={styles.body}>{t(file.locked ? 'locked' : 'unlocked')}</Text>}
+          {(file.signed || file.passwordCopy) && <Action label={t('saveFolder')}
             disabled={busy} onPress={() => run(() => saveCopy(file))} />}
           <View style={styles.actions}>
             {file.locked
-              ? <Action label="Unlock PDF" disabled={busy} onPress={() => onUnlock(file)} />
-              : <Action label="Print" disabled={busy} onPress={() => run(() => printFile(file))} />}
-            <Action label="Share" secondary disabled={busy} onPress={() => run(() => Sharing.shareAsync(file.uri))} />
+              ? <Action label={t('unlock')} disabled={busy} onPress={() => onUnlock(file)} />
+              : <Action label={t('print')} disabled={busy} onPress={() => run(() => printFile(file))} />}
+            <Action label={t('share')} secondary disabled={busy} onPress={() => run(() => Sharing.shareAsync(file.uri))} />
           </View>
         </View>
       )} />

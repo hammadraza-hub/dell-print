@@ -29,7 +29,7 @@ export async function convertPdf({ uri, count }, pages, onProgress, cancelled) {
   try {
     for (let i = 0; i < total; i++) {
       const index = selected ? selected[i] : i
-      onProgress(`Converting page ${i + 1} of ${total}…`)
+      onProgress(i + 1, total)
       images.push(await renderPdfPage(uri, index, batch))
       if (cancelled()) throw new Error('Conversion cancelled.')
     }

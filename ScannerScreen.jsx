@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useRef, useState } from 'react'
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
@@ -7,9 +8,10 @@ import { File, Paths } from 'expo-file-system'
 import colors from './colors'
 import { photosToPdf } from './pdfPages'
 import ScannerIcon from './ScannerIcons'
-import ScanCamera from './ScanCamera'
+import ScanCamera, { scanKeys } from './ScanCamera'
 
 export default function ScannerScreen({ scans, onScan }) {
+  const t = useTranslation()
   const [busy, setBusy] = useState(false)
   const working = useRef(false)
   const [cameraMode, setCameraMode] = useState(null)
@@ -22,7 +24,7 @@ export default function ScannerScreen({ scans, onScan }) {
       await task()
     } catch (error) {
       if (!/cancel|did not complete/i.test(error.message)) {
-        Alert.alert('Scanner', error.message || 'Could not open the document.')
+        Alert.alert(t('scanner'), t.error(error))
       }
     } finally {
       working.current = false
@@ -36,18 +38,18 @@ export default function ScannerScreen({ scans, onScan }) {
     try {
       result = await CameraView.scanDocumentAsync({ requestPdf: true, quality: 0.95 })
     } catch {
-      Alert.alert('Automatic scan unavailable', 'Try again or use the manual camera.', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Manual camera', onPress: () => setCameraMode('Document') },
+      Alert.alert(t('autoFail'), t('manualCamera'), [
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('manualCamera'), onPress: () => setCameraMode('Document') },
       ])
       return
     }
     if (!result?.pages.length) return
     const { pages, pdfUri } = result
     if (!pdfUri) throw new Error('The scanner could not save the PDF. Please scan again.')
-    const scan = { photo: pages[0], uri: pdfUri, name: 'Document scan', created: Date.now(), count: pages.length }
+    const scan = { photo: pages[0], uri: pdfUri, mode: 'Document', created: Date.now(), count: pages.length }
     onScan(scan)
-    await Print.printAsync({ uri: pdfUri }, scan.name)
+    await Print.printAsync({ uri: pdfUri }, { key: scanKeys[scan.mode] })
   }
 
   async function gallery() {
@@ -60,18 +62,18 @@ export default function ScannerScreen({ scans, onScan }) {
     const file = new File(Paths.cache, 'Scan-' + Date.now() + '.pdf')
     file.create()
     await file.write(bytes)
-    onScan({ photo: selected.uri, uri: file.uri, name: mode + ' scan', created: Date.now() })
+    onScan({ photo: selected.uri, uri: file.uri, mode, created: Date.now() })
     setCameraMode(null)
     // Android owns the destination, paper, orientation, copies and page controls.
-    await Print.printAsync({ uri: file.uri }, mode + ' scan')
+    await Print.printAsync({ uri: file.uri }, { key: scanKeys[mode] })
   }
 
   function Tile({ name, large, action }) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={name} disabled={busy} onPress={() => run(action)}
+      <Pressable accessibilityRole="button" accessibilityLabel={t(scanKeys[name])} disabled={busy} onPress={() => run(action)}
         style={({ pressed }) => [styles.tile, large && styles.largeTile, (pressed || busy) && styles.dim]}>
         <ScannerIcon name={name} size={large ? 27 : 24} />
-        <Text style={styles.tileLabel}>{name}</Text>
+        <Text style={styles.tileLabel}>{t(scanKeys[name])}</Text>
       </Pressable>
     )
   }
@@ -80,45 +82,45 @@ export default function ScannerScreen({ scans, onScan }) {
     <View style={styles.screen}>
       {cameraMode && <ScanCamera initialMode={cameraMode} onClose={() => setCameraMode(null)} onPhoto={savePhoto} />}
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.section}>Scan</Text>
+        <Text style={styles.section}>{t('scan')}</Text>
         <View style={styles.row}>
           <Tile name="Document" large action={scanDocument} />
           <Tile name="Gallery" large action={gallery} />
         </View>
         {CameraView.isDocumentScannerAvailable && (
           <View style={styles.modeRow}>
-            <Text style={styles.caption}>Document · Auto crop</Text>
+            <Text style={styles.caption}>{t('document')} · {t('autoCrop')}</Text>
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => setCameraMode('Document')}>
-              <Text style={styles.manual}>Manual camera</Text>
+              <Text style={styles.manual}>{t('manualCamera')}</Text>
             </Pressable>
           </View>
         )}
-        <Text style={styles.section}>Tools</Text>
+        <Text style={styles.section}>{t('tools')}</Text>
         <View style={styles.toolsRow}>
           {['ID Card', 'Passport', 'Book', 'QR Code'].map(name => (
             <Tile key={name} name={name} action={() => setCameraMode(name)} />
           ))}
         </View>
-        <Text style={styles.section}>Recent scans</Text>
+        <Text style={styles.section}>{t('recent')}</Text>
         {scans.length ? scans.map(scan => (
-          <Pressable key={scan.uri} accessibilityRole="button" accessibilityLabel={'Print ' + scan.name}
-            disabled={busy} onPress={() => run(() => Print.printAsync({ uri: scan.uri }, scan.name))} style={styles.recent}>
+          <Pressable key={scan.uri} accessibilityRole="button" accessibilityLabel={t('print') + ' · ' + t(scanKeys[scan.mode])}
+            disabled={busy} onPress={() => run(() => Print.printAsync({ uri: scan.uri }, { key: scanKeys[scan.mode] }))} style={styles.recent}>
             <Image source={{ uri: scan.photo }} style={styles.thumbnail} resizeMode="contain" />
             <View style={styles.recentText}>
-              <Text style={styles.tileLabel}>{scan.name}</Text>
-              <Text style={styles.caption}>{new Date(scan.created).toLocaleDateString()} · {scan.count > 1 ? scan.count + ' pages' : '1 page'}</Text>
+              <Text style={styles.tileLabel}>{t(scanKeys[scan.mode])}</Text>
+              <Text style={styles.caption}>{t.date(scan.created)} · {t('pages')} {t.number(scan.count || 1)}</Text>
             </View>
           </Pressable>
         )) : (
           <View style={styles.empty}>
             <View style={styles.circle}><ScannerIcon name="scan" size={34} /></View>
-            <Text style={styles.emptyTitle}>No scans yet</Text>
-            <Text style={styles.caption}>Tap the blue button to scan your first page</Text>
+            <Text style={styles.emptyTitle}>{t('noScans')}</Text>
+            <Text style={styles.caption}>{t('scanStart')}</Text>
           </View>
         )}
-        {busy && <Text accessibilityLiveRegion="polite" style={styles.caption}>Opening…</Text>}
+        {busy && <Text accessibilityLiveRegion="polite" style={styles.caption}>{t('opening')}</Text>}
       </ScrollView>
-      <Pressable accessibilityRole="button" accessibilityLabel="Scan document" disabled={busy}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('docScanner')} disabled={busy}
         onPress={() => run(scanDocument)}
         style={({ pressed }) => [styles.fab, (pressed || busy) && styles.dim]}>
         <ScannerIcon name="scan" color={colors.onAccent} size={27} />

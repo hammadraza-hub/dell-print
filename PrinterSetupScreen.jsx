@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import colors from './colors'
@@ -7,6 +8,7 @@ import { testPage } from './testPage'
 import UsbPrinterPanel from './UsbPrinterPanel'
 
 export default function PrinterSetupScreen({ onBack }) {
+  const t = useTranslation()
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const working = useRef(false)
@@ -18,7 +20,7 @@ export default function PrinterSetupScreen({ onBack }) {
     if (working.current) return
     working.current = true; setBusy(true)
     try { await task() }
-    catch (error) { if (!/cancel|did not complete/i.test(error.message || '')) Alert.alert('Printer setup', 'Could not open this option. Try opening it in your phone settings.') }
+    catch (error) { if (!/cancel|did not complete/i.test(error.message || '')) Alert.alert(t('setup'), t('retry')) }
     finally { working.current = false; setBusy(false) }
   }
   function Button({ title, action }) {
@@ -26,28 +28,28 @@ export default function PrinterSetupScreen({ onBack }) {
   }
   const matches = searchPrinters(query)
   return <View style={s.screen}>
-    <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel="Back from printer setup" onPress={onBack} style={s.back}><Text style={s.arrow}>‹</Text></Pressable><Text accessibilityRole="header" style={s.heading}>Printer setup</Text><View style={s.back} /></View>
+    <View style={s.header}><Pressable accessibilityRole="button" accessibilityLabel={t('back')} onPress={onBack} style={s.back}><Text style={[s.arrow, t.mirror]}>‹</Text></Pressable><Text accessibilityRole="header" style={s.heading}>{t('setup')}</Text><View style={s.back} /></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <View style={s.card}>
-        <Text style={s.title}>Wi-Fi / local network</Text>
-        <Text style={s.text}>{Platform.OS === 'android' ? 'Connect your phone and printer to the same local network. Enable a compatible print service in Android, then choose the printer in the print dialog. Ethernet printers can also be on that network.' : 'Connect your iPhone or iPad and an AirPrint-compatible printer to the same local network, then select the printer in the print dialog.'}</Text>
+        <Text style={s.title}>{t('network')}</Text>
+        <Text style={s.text}>{t('networkHint')} {Platform.OS === 'ios' ? 'AirPrint' : 'Mopria'}</Text>
         {Platform.OS === 'android' && <>
-          <Button title="Open Wi-Fi settings" action={() => Linking.sendIntent('android.settings.WIFI_SETTINGS')} />
-          <Button title="Open print services" action={() => Linking.sendIntent('android.settings.ACTION_PRINT_SETTINGS')} />
+          <Button title={'Wi-Fi · ' + t('settings')} action={() => Linking.sendIntent('android.settings.WIFI_SETTINGS')} />
+          <Button title={t('printServices')} action={() => Linking.sendIntent('android.settings.ACTION_PRINT_SETTINGS')} />
         </>}
-        <Button title="Print connection test" action={() => printAsync({ html: testPage }, 'Printer connection test', true)} />
-        <Text style={s.text}>Select the printer in the system dialog. Opening the dialog does not confirm a connection or a completed print.</Text>
+        <Button title={t('testPrint')} action={() => printAsync({ html: testPage(t) }, { key: 'testPage' }, true)} />
+        <Text style={s.text}>{t('historyHint')}</Text>
       </View>
       <UsbPrinterPanel />
-      <Text style={s.title}>Dell model reference</Text>
-      <Text style={s.text}>Official documentation checked {printerResearchDate}. This is a researched subset, not all Dell models. These printers have not been physically tested with this app. The list does not restrict which printers the system can discover.</Text>
-      <TextInput accessibilityLabel="Search Dell model" value={query} onChangeText={setQuery} placeholder="Search Dell model, e.g. H625cdw" placeholderTextColor={colors.settings.muted} style={s.input} autoCorrect={false} autoCapitalize="none" />
+      <Text style={s.title}>{t('models')}</Text>
+      <Text style={s.text}>{t('research')} ({printerResearchDate})</Text>
+      <TextInput accessibilityLabel={t('models')} value={query} onChangeText={setQuery} placeholder={t('search') + ' · Dell H625cdw'} placeholderTextColor={colors.settings.muted} style={s.input} autoCorrect={false} autoCapitalize="none" />
       {matches.map(item => <View key={item.model} style={s.card}>
-        <Text style={s.title}>Dell {item.model}</Text><Text style={s.badge}>{item.android}</Text><Text style={s.text}>{item.note}</Text>
-        <Button title={'Dell source: ' + item.model} action={() => Linking.openURL(item.source)} />
+        <Text style={s.title}>Dell {item.model}</Text><Text style={s.badge}>{item.android.startsWith('Mopria') ? 'Mopria ✓' : 'Android · ' + t('unverified')}</Text><Text style={s.text}>{t.locale === 'en' ? item.note : t('networkHint')} {t.locale !== 'en' && item.note.includes('Direct') && '✗ Wi-Fi Direct (AirPrint / Mopria)'}</Text>
+        <Button title={t('openLink') + ' · Dell ' + item.model} action={() => Linking.openURL(item.source)} />
       </View>)}
-      {!matches.length && <Text style={s.text}>No researched entry. Check your model on Dell Support; an absent entry does not mean the printer is unsupported.</Text>}
-      <Button title="Dell drivers and OS compatibility" action={() => Linking.openURL(printerSources.dell)} />
+      {!matches.length && <Text style={s.text}>{t('noMatch')} · Dell Support</Text>}
+      <Button title={t('drivers')} action={() => Linking.openURL(printerSources.dell)} />
     </ScrollView>
   </View>
 }

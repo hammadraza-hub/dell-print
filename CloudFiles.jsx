@@ -1,9 +1,11 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { connectGoogle, importCloud, listAttachments, listCloud } from './cloudDocuments'
 import colors from './colors'
 
 export default function CloudFiles({ service, Action, busy, run, pick, setProgress, onFiles }) {
+  const t = useTranslation()
   const mail = service === 'email'
   const provider = mail ? 'Gmail' : 'Google Drive'
   const [account, setAccount] = useState(null)
@@ -17,7 +19,7 @@ export default function CloudFiles({ service, Action, busy, run, pick, setProgre
   }, [])
 
   async function browse(user, query, page) {
-    setProgress('Loading ' + provider + '…')
+    setProgress(t('loading'))
     const data = await listCloud(service, user, query, page)
     if (closed.current) return
     setResults({ ...data, query, items: page ? [...results.items, ...data.items] : data.items })
@@ -41,11 +43,11 @@ export default function CloudFiles({ service, Action, busy, run, pick, setProgre
 
   async function open(item) {
     if (item.isMail) {
-      setProgress('Looking for attachments…')
+      setProgress(t('loading'))
       const items = await listAttachments(account, item.id)
       if (!closed.current) setMessage({ name: item.name, items })
     } else {
-      setProgress('Downloading file…')
+      setProgress(t('loading'))
       const file = await importCloud(account, item)
       if (!closed.current) onFiles([file])
     }
@@ -56,43 +58,41 @@ export default function CloudFiles({ service, Action, busy, run, pick, setProgre
     <>
       {!account ? (
         <>
-          <Text style={s.body}>{mail
-            ? 'Connect Gmail to find PDF, JPEG and PNG attachments. This asks for read-only access to your mailbox.'
-            : 'Connect Google Drive to find PDFs, images and Google documents. This asks for read-only access to your Drive.'}</Text>
-          <Action label={'Connect ' + provider} disabled={busy} onPress={() => run(connect)} />
-          <Text style={s.body}>You can also share a PDF, JPEG or PNG from {mail ? 'your email app' : 'Drive'} to Print Studio, or choose a file below.</Text>
-          <Action label="Choose file" secondary disabled={busy} onPress={() => run(pick)} />
+          <Text style={s.body}>{t('readOnly', { service: provider })}</Text>
+          <Action label={t('connect', { service: provider })} disabled={busy} onPress={() => run(connect)} />
+          <Text style={s.body}>{t('format')}</Text>
+          <Action label={t('pickFile')} secondary disabled={busy} onPress={() => run(pick)} />
         </>
       ) : (
         <>
           <View style={s.heading}>
             <Text style={s.account} numberOfLines={1}>{account.email}</Text>
-            <Action label="Sign out" secondary disabled={busy} onPress={() => run(disconnect)} />
+            <Action label={t('signOut')} secondary disabled={busy} onPress={() => run(disconnect)} />
           </View>
           {message ? (
             <>
-              <Action label="Back to messages" secondary disabled={busy} onPress={() => setMessage(null)} />
-              <Text style={s.title}>{message.name}</Text>
+              <Action label={t('back')} secondary disabled={busy} onPress={() => setMessage(null)} />
+              <Text style={s.title}>{message.name || t('email')}</Text>
             </>
           ) : (
             <>
               <TextInput style={s.input} value={search} onChangeText={setSearch} editable={!busy}
-                placeholder={mail ? 'Sender, subject or filename' : 'File name'} placeholderTextColor={colors.files.placeholder}
-                autoCapitalize="none" autoCorrect={false} accessibilityLabel={'Search ' + provider}
+                placeholder={t(mail ? 'mailSearch' : 'fileName')} placeholderTextColor={colors.files.placeholder}
+                autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('search') + ' ' + provider}
                 returnKeyType="search" onSubmitEditing={() => run(() => browse(account, search.trim()))} />
-              <Action label={search.trim() ? 'Search' : 'Refresh'} disabled={busy} onPress={() => run(() => browse(account, search.trim()))} />
+              <Action label={t(search.trim() ? 'search' : 'refresh')} disabled={busy} onPress={() => run(() => browse(account, search.trim()))} />
             </>
           )}
-          {list?.items.length === 0 && <Text style={s.body}>No matching printable files found.</Text>}
+          {list?.items.length === 0 && <Text style={s.body}>{t('noMatch')}</Text>}
           {list?.items.map(item => (
             <Pressable accessibilityRole="button" disabled={busy} key={item.id} style={s.item}
               onPress={() => run(() => open(item))}>
-              <Text style={s.title} numberOfLines={2}>{item.name}</Text>
-              <Text style={s.body} numberOfLines={1}>{item.detail || (item.isMail ? 'View attachments' :
-                item.mimeType.startsWith('application/vnd.google-apps.') ? 'Import as PDF' : 'Open in Files')}</Text>
+              <Text style={s.title} numberOfLines={2}>{item.name || t('email')}</Text>
+              <Text style={s.body} numberOfLines={1}>{item.detail || (item.isMail ? t('attachments') :
+                item.mimeType.startsWith('application/vnd.google-apps.') ? t('importPdf') : t('openFiles'))}</Text>
             </Pressable>
           ))}
-          {list?.next && <Action label="Load more" secondary disabled={busy} onPress={() => run(() => browse(account, results.query, results.next))} />}
+          {list?.next && <Action label={t('more')} secondary disabled={busy} onPress={() => run(() => browse(account, results.query, results.next))} />}
         </>
       )}
     </>

@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Image, Modal, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -18,6 +19,7 @@ function Ink({ path }) {
 }
 
 function SignaturePad({ Action, onClose, onUse }) {
+  const t = useTranslation()
   const [strokes, setStrokes] = useState([])
   const bounds = useRef({})
   const ink = makeSignature(strokes)
@@ -40,9 +42,9 @@ function SignaturePad({ Action, onClose, onUse }) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.sheet}>
-        <Text style={styles.title}>Draw your signature</Text>
-        <View style={styles.pad} accessibilityLabel="Signature drawing area"
+      <SafeAreaView style={[styles.sheet, { direction: t.direction }]}>
+        <Text style={styles.title}>{t('draw')}</Text>
+        <View style={styles.pad} accessibilityLabel={t('draw')}
           onLayout={e => { bounds.current = e.nativeEvent.layout }}
           onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}
           onResponderGrant={e => draw(e, true)} onResponderMove={e => draw(e, false)}>
@@ -53,17 +55,18 @@ function SignaturePad({ Action, onClose, onUse }) {
           </View>
         </View>
         <View style={styles.row}>
-          <Action secondary label="Undo" disabled={!strokes.length} onPress={() => setStrokes(lines => lines.slice(0, -1))} />
-          <Action secondary label="Clear" disabled={!strokes.length} onPress={() => setStrokes([])} />
-          <Action secondary label="Cancel" onPress={onClose} />
+          <Action secondary label={t('undo')} disabled={!strokes.length} onPress={() => setStrokes(lines => lines.slice(0, -1))} />
+          <Action secondary label={t('clear')} disabled={!strokes.length} onPress={() => setStrokes([])} />
+          <Action secondary label={t('cancel')} onPress={onClose} />
         </View>
-        <Action label="Use signature" disabled={!ink} onPress={() => onUse(ink)} />
+        <Action label={t('useInk')} disabled={!ink} onPress={() => onUse(ink)} />
       </SafeAreaView>
     </Modal>
   )
 }
 
 function PagePreview({ preview, ink, placement, setPlacement, setDragging, busy }) {
+  const t = useTranslation()
   const [width, setWidth] = useState(0)
   const ratio = preview.width / preview.height
   const w = Math.min(width, 420 * ratio)
@@ -86,9 +89,9 @@ function PagePreview({ preview, ink, placement, setPlacement, setDragging, busy 
   }
 
   return (
-    <View style={styles.frame} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
+    <View style={[styles.frame, { direction: 'ltr' }]} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
       {w > 0 && (
-        <View style={{ width: w, height: h }} accessibilityLabel="Tap or drag to position the signature"
+        <View style={{ width: w, height: h }} accessibilityLabel={t('placeInk')}
           onStartShouldSetResponder={() => Boolean(ink) && !busy}
           onResponderGrant={e => move(e, true)} onResponderMove={e => move(e, false)}
           onResponderTerminationRequest={() => false}
@@ -110,6 +113,7 @@ function PagePreview({ preview, ink, placement, setPlacement, setDragging, busy 
 }
 
 export default function SignTool({ Action, busy, run, onFiles, setDragging }) {
+  const t = useTranslation()
   const [source, setSource] = useState(null)
   const [index, setIndex] = useState(0)
   const [preview, setPreview] = useState(null)
@@ -158,33 +162,33 @@ export default function SignTool({ Action, busy, run, onFiles, setDragging }) {
 
   return (
     <>
-      <Text style={styles.body}>Add a handwritten signature to a copy. The original stays unchanged.</Text>
+      <Text style={styles.body}>{t('copyHint')}</Text>
       <View style={styles.row}>
-        <Action label="Choose PDF" disabled={busy || !pdfImagesAvailable} onPress={() => run(() => pick(false))} />
-        <Action label="Choose photo" secondary disabled={busy} onPress={() => run(() => pick(true))} />
+        <Action label={t('pickPdf')} disabled={busy || !pdfImagesAvailable} onPress={() => run(() => pick(false))} />
+        <Action label={t('pickPhoto')} secondary disabled={busy} onPress={() => run(() => pick(true))} />
       </View>
-      {!pdfImagesAvailable && <Text style={styles.body}>PDF previews require the latest native app build. Photos can be signed and saved as PDF here.</Text>}
+      {!pdfImagesAvailable && <Text style={styles.body}>{t('native')}</Text>}
       {source && (
         <>
           <Text style={styles.title} numberOfLines={2}>{source.name}</Text>
           {source.count > 1 && (
             <View style={styles.row}>
-              <Action label="Previous" secondary disabled={busy || !index} onPress={() => run(() => showPage(source, index - 1))} />
-              <Text style={styles.body}>{index + 1} / {source.count}</Text>
-              <Action label="Next" secondary disabled={busy || index + 1 === source.count} onPress={() => run(() => showPage(source, index + 1))} />
+              <Action label={t('previous')} secondary disabled={busy || !index} onPress={() => run(() => showPage(source, index - 1))} />
+              <Text style={styles.body}>{t.number(index + 1)} / {t.number(source.count)}</Text>
+              <Action label={t('next')} secondary disabled={busy || index + 1 === source.count} onPress={() => run(() => showPage(source, index + 1))} />
             </View>
           )}
-          {ink && <Text style={styles.body}>Tap or drag to place your signature on this page.</Text>}
+          {ink && <Text style={styles.body}>{t('placeInk')}</Text>}
           <PagePreview {...{ preview, ink, placement, setPlacement, setDragging, busy }} />
           <View style={styles.row}>
-            <Action label={ink ? 'Redraw' : 'Draw signature'} secondary={!!ink} disabled={busy} onPress={() => setDrawing(true)} />
+            <Action label={t('draw')} secondary={!!ink} disabled={busy} onPress={() => setDrawing(true)} />
             {ink && [-1, 1].map(step => (
-              <Action key={step} label={step < 0 ? 'Smaller' : 'Larger'} secondary
+              <Action key={step} label={t(step < 0 ? 'smaller' : 'larger')} secondary
                 disabled={busy || (step < 0 ? placement.size <= 0.1 : placement.size >= 0.9)}
                 onPress={() => setPlacement(p => ({ ...p, size: clamp((Math.round(p.size * 20) + step) / 20, 0.1, 0.9) }))} />
             ))}
           </View>
-          {ink && <Action label={source.photo && pdfImagesAvailable ? 'Create signed image' : 'Create signed PDF'}
+          {ink && <Action label={t('sign') + ' · ' + (source.photo && pdfImagesAvailable ? 'PNG' : 'PDF')}
             disabled={busy} onPress={() => run(save)} />}
         </>
       )}

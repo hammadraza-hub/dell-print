@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect } from 'react'
 import { Alert, AppState } from 'react-native'
 import { File } from 'expo-file-system'
@@ -23,6 +24,7 @@ export async function copySharedFiles(payloads) {
 }
 
 export function useSharedFiles(onFiles) {
+  const t = useTranslation()
   useEffect(() => {
     let importing = false, closed = false
     async function receive() {
@@ -41,10 +43,10 @@ export function useSharedFiles(onFiles) {
         Sharing.clearSharedPayloads()
         if (items.length) onFiles(items)
         if (items.length < files.length || !items.length) {
-          Alert.alert('Shared files', 'Some items could not be opened. Share PDF, JPEG or PNG files up to 50 MB each.')
+          Alert.alert(t('shared'), t('format') + ' (≤ 50 MB)')
         }
       } catch {
-        if (!closed) Alert.alert('Shared files', 'Could not import the attachment. Try sharing the file again.')
+        if (!closed) Alert.alert(t('shared'), t('retry'))
       } finally {
         importing = false
       }
@@ -52,5 +54,5 @@ export function useSharedFiles(onFiles) {
     receive()
     const listener = AppState.addEventListener('change', state => { if (state === 'active') receive() })
     return () => { closed = true; listener.remove() }
-  }, [onFiles])
+  }, [onFiles, t])
 }

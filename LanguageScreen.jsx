@@ -6,9 +6,12 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFonts } from 'expo-font'
-import { searchCountries } from './languages'
+import { searchLanguages } from './languages'
+import { useTranslation } from './localization'
+import Svg, { Path } from 'react-native-svg'
 
 export default function LanguageScreen({ selected, onSelect, onContinue, sheet = false, onClose }) {
+  const t = useTranslation()
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [loaded] = useFonts({
@@ -18,16 +21,16 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
   const input = useRef(null)
   const { height, width } = useWindowDimensions()
   const compact = height < 410 || (focused && height < 560)
-  const matches = searchCountries(query)
-  const canContinue = matches.some(country => country.code === selected)
+  const matches = searchLanguages(query, t('system'))
+  const canContinue = matches.some(item => item.id === selected)
 
   function search(value) {
     setQuery(value)
     list.current?.scrollTo({ y: 0, animated: false })
   }
 
-  function choose(code) {
-    onSelect(code)
+  function choose(id) {
+    onSelect(id)
     Keyboard.dismiss()
   }
 
@@ -38,16 +41,16 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
         <View style={styles.column}>
           {sheet && <View style={styles.grabber} />}
           <View style={[styles.header, compact && styles.compact]}>
-            {sheet && <Pressable accessibilityRole="button" accessibilityLabel="Close language" onPress={onClose} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>}
+            {sheet && <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>}
             {!compact && (
               <>
                 <Text accessibilityRole="header" style={[
-                  styles.heading, loaded ? styles.customFont : styles.fallback,
+                  styles.heading, loaded && !t.rtl ? styles.customFont : styles.fallback,
                   { fontSize: Math.min(26, width / 15) }, sheet && styles.sheetHeading,
                 ]}>
-                  Choose your language
+                  {t('chooseLanguage')}
                 </Text>
-                <Text style={styles.hint}>You can change this later in Settings</Text>
+                <Text style={styles.hint}>{t('languageHint')}</Text>
               </>
             )}
             <View style={styles.searchBox}>
@@ -57,9 +60,9 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
               </View>
               <TextInput
                 ref={input}
-                accessibilityLabel="Search language"
-                style={styles.input}
-                placeholder="Search language"
+                accessibilityLabel={t('searchLanguage')}
+                style={[styles.input, { textAlign: t.rtl ? 'right' : 'left' }]}
+                placeholder={t('searchLanguage')}
                 placeholderTextColor={colors.language.placeholder}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -69,12 +72,12 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
                 onSubmitEditing={() => {
-                  if (matches.length === 1) choose(matches[0].code)
+                  if (matches.length === 1) choose(matches[0].id)
                 }}
               />
               {query.length > 0 && (
                 <Pressable
-                  accessibilityLabel="Clear search"
+                  accessibilityLabel={t('clear')}
                   accessibilityRole="button"
                   style={styles.clear}
                   onPress={() => { search(''); input.current?.focus() }}
@@ -91,27 +94,31 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
-            {matches.map(({ code, name, flag }) => {
-              const checked = selected === code
+            {matches.map(({ id, name, flag }) => {
+              const checked = selected === id
               return (
                 <Pressable
-                  key={code}
+                  key={id}
                   accessibilityLabel={name}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked }}
-                  onPress={() => choose(code)}
+                  accessibilityState={{ checked, selected: checked }}
+                  onPress={() => choose(id)}
                   style={({ pressed }) => [
                     styles.row, checked && styles.selected, pressed && styles.touch,
                   ]}
                 >
-                  <Text style={styles.flag} allowFontScaling={false}>{flag}</Text>
-                  <Text style={styles.country}>{name}</Text>
+                  {flag ? <Text style={styles.flag} accessible={false} allowFontScaling={false}>{flag}</Text> :
+                    <View style={styles.flag}><Svg width={22} height={22} viewBox="0 0 24 24">
+                      <Path d="M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4"
+                        fill="none" stroke={colors.language.title} strokeWidth={1.7} strokeLinecap="round" />
+                    </Svg></View>}
+                  <Text style={[styles.country, { textAlign: t.rtl ? 'right' : 'left' }]}>{name}</Text>
                   {checked && <View style={styles.check} />}
                 </Pressable>
               )
             })}
             {!matches.length && (
-              <Text accessibilityLiveRegion="polite" style={styles.empty}>No languages found</Text>
+              <Text accessibilityLiveRegion="polite" style={styles.empty}>{t('noMatch')}</Text>
             )}
           </ScrollView>
           <View style={styles.footer}>
@@ -121,7 +128,7 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
               style={({ pressed }) => [styles.button, pressed && styles.pressed, !canContinue && styles.disabled]}
               onPress={() => { Keyboard.dismiss(); onContinue() }}
             >
-              <Text style={styles.buttonLabel}>Continue</Text>
+              <Text style={styles.buttonLabel}>{t('continue')}</Text>
             </Pressable>
           </View>
         </View>
@@ -133,9 +140,9 @@ export default function LanguageScreen({ selected, onSelect, onContinue, sheet =
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.surface },
   grabber: { width: 33, height: 4, borderRadius: 2, alignSelf: 'center', backgroundColor: colors.language.grabber, marginTop: 8, marginBottom: 10 },
-  close: { position: 'absolute', right: 8, top: 4, width: 44, height: 44, justifyContent: 'center', alignItems: 'center', zIndex: 1 },
+  close: { position: 'absolute', end: 8, top: 4, width: 44, height: 44, justifyContent: 'center', alignItems: 'center', zIndex: 1 },
   closeText: { fontSize: 28, color: colors.language.title },
-  sheetHeading: { paddingRight: 28 },
+  sheetHeading: { paddingEnd: 28 },
   column: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
   header: { paddingHorizontal: 18, paddingTop: 13, paddingBottom: 7.5 },
   compact: { paddingTop: 5 },
@@ -148,19 +155,19 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.language.searchBackground,
-    paddingLeft: 14, minHeight: 42, borderRadius: 11,
+    paddingStart: 14, minHeight: 46, borderRadius: 11,
   },
-  searchIcon: { width: 14, height: 14, marginRight: 11 },
+  searchIcon: { width: 14, height: 14, marginEnd: 11 },
   lens: { width: 10.8, height: 10.8, borderWidth: 1.25, borderColor: colors.language.placeholder, borderRadius: 6 },
   handle: {
     position: 'absolute', left: 8.1, top: 10.4, width: 5.5, height: 1.25,
     backgroundColor: colors.language.placeholder, borderRadius: 1, transform: [{ rotate: '45deg' }],
   },
   input: {
-    flex: 1, paddingHorizontal: 0, paddingVertical: 9, minHeight: 42,
+    flex: 1, paddingHorizontal: 0, paddingVertical: 9, minHeight: 46,
     color: colors.language.input, fontSize: 13.5, fontWeight: '500', letterSpacing: 0.45,
   },
-  clear: { width: 44, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
+  clear: { width: 44, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   clearText: { fontSize: 22, color: colors.language.clear },
   list: { flex: 1 },
   row: {

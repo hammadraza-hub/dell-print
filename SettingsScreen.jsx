@@ -1,10 +1,12 @@
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useTranslation } from './localization'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import colors from './colors'
-import { settingsLinks } from './settingsLinks'
+import { openSettingsLink } from './settingsLinks'
 import { useCallback, useState } from 'react'
 import SupportScreen from './SupportScreen'
 import PrinterSetupScreen from './PrinterSetupScreen'
+import TermsScreen from './TermsScreen'
 
 const paths = {
   pro: 'm3 7 4 3 5-6 5 6 4-3-2 11H5ZM6 21h12',
@@ -16,54 +18,47 @@ const paths = {
   printers: 'M7 8V2h10v6M7 17H3V8h18v9h-4M7 13h10v9H7ZM17 11h.1',
 }
 
-async function openLink(key, title) {
-  const url = settingsLinks[key]
-  if (!url) {
-    Alert.alert(title, key === 'rate' ? 'The app is not listed on the store yet.' : `${title} is not available yet.`)
-    return
-  }
-  try { await Linking.openURL(url) }
-  catch { Alert.alert(title, 'Could not open this link. Please try again.') }
-}
-
-export default function SettingsScreen({ countryName, onLanguage, onPremium }) {
+export default function SettingsScreen({ languageName, onLanguage, onPremium }) {
+  const t = useTranslation()
+  const [termsOpen, setTermsOpen] = useState(false)
   const [support, setSupport] = useState(false)
   const closeSupport = useCallback(() => setSupport(false), [])
   if (support === 'printers') return <PrinterSetupScreen onBack={closeSupport} />
   if (support) return <SupportScreen onBack={closeSupport} />
   const groups = [
-    { title: 'General', rows: [
-      { key: 'pro', title: 'Go Pro', detail: 'Unlock all features', action: onPremium },
-      { key: 'language', title: 'Language', detail: countryName, action: onLanguage },
-      { key: 'printers', title: 'Printer setup', detail: 'Network setup and Dell model reference', action: () => setSupport('printers') },
-      { key: 'support', title: 'Support', detail: 'Get help or report an issue', action: () => setSupport(true) },
-      { key: 'rate', title: 'Rate App', detail: 'Rate us on the store' },
+    { title: t('general'), rows: [
+      { key: 'pro', title: t('goPro'), detail: t('features'), action: onPremium },
+      { key: 'language', title: t('language'), detail: languageName, action: onLanguage },
+      { key: 'printers', title: t('setup'), detail: t('setupHint'), action: () => setSupport('printers') },
+      { key: 'support', title: t('support'), detail: t('supportHint'), action: () => setSupport(true) },
+      { key: 'rate', title: t('rate'), detail: t('rateHint') },
     ] },
-    { title: 'Legal', rows: [
-      { key: 'privacy', title: 'Privacy Policy', detail: 'How we handle your data' },
-      { key: 'terms', title: 'Terms of Use', detail: 'Our terms and conditions' },
+    { title: t('legal'), rows: [
+      { key: 'privacy', title: t('privacy'), detail: t('privacyHint') },
+      { key: 'terms', title: t('terms'), detail: t('termsHint'), action: () => setTermsOpen(true) },
     ] },
   ]
   return <View style={s.screen}>
-    <View style={s.header}><Text accessibilityRole="header" style={s.heading}>Settings</Text></View>
+    <View style={s.header}><Text accessibilityRole="header" style={s.heading}>{t('settings')}</Text></View>
     <ScrollView contentContainerStyle={s.content}>
       {groups.map(group => <View key={group.title} style={s.group}>
         <Text style={s.section}>{group.title}</Text>
         <View style={s.card}>
           {group.rows.map((row, index) => <Pressable key={row.key} accessibilityRole="button"
-            accessibilityLabel={row.title} onPress={row.action || (() => openLink(row.key, row.title))}
+            accessibilityLabel={row.title} onPress={row.action || (() => openSettingsLink(row.key, row.title, t))}
             style={({ pressed }) => [s.row, pressed && s.pressed]}>
             <View style={s.icon}><Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
               <Path d={paths[row.key]} stroke={colors.settings.icon} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
             </Svg></View>
             <View style={[s.rowBody, index < group.rows.length - 1 && s.divider]}>
               <View style={s.labels}><Text style={s.title}>{row.title}</Text><Text style={s.detail}>{row.detail}</Text></View>
-              <Svg width={12} height={16} viewBox="0 0 24 24" fill="none"><Path d="m9 5 7 7-7 7" stroke={colors.settings.chevron} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+              <Svg style={t.mirror} width={12} height={16} viewBox="0 0 24 24" fill="none"><Path d="m9 5 7 7-7 7" stroke={colors.settings.chevron} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></Svg>
             </View>
           </Pressable>)}
         </View>
       </View>)}
     </ScrollView>
+    {termsOpen && <TermsScreen onClose={() => setTermsOpen(false)} />}
   </View>
 }
 
@@ -77,7 +72,7 @@ const s = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.settings.border, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 13, paddingRight: 13, gap: 13 },
   icon: { width: 31, height: 31, borderRadius: 9, backgroundColor: colors.settings.iconBackground, alignItems: 'center', justifyContent: 'center' },
-  rowBody: { flex: 1, minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16, paddingRight: 5 },
+  rowBody: { flex: 1, minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 16, paddingEnd: 5 },
   divider: { borderBottomWidth: 1, borderColor: colors.settings.border },
   labels: { flex: 1, gap: 4 },
   title: { fontSize: 15, fontWeight: '700', color: colors.settings.text, letterSpacing: 0.2 },

@@ -1,18 +1,20 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import colors from './colors'
 
 const topics = [
-  ['Printing a document', 'Open Documents on Home, choose a PDF, then open Print. Select a printer or Save as PDF in the system print dialog.'],
-  ['Scanning a page', 'Open Scanner and tap Document or the blue scan button. Allow camera access, fit the page in the frame and tap the shutter. You can also choose a photo from Gallery.'],
-  ['Finding print history', 'Open Files to see print requests made in this app. A history entry means the print dialog opened; it does not confirm a completed print.'],
-  ['Changing your language', 'Open Settings, tap Language, choose a country and tap Continue to save your choice.'],
+  ['documents', ['documents', 'pickPdf', 'print']],
+  ['docScanner', ['scanner', 'scanStart']],
+  ['history', ['files', 'historyHint']],
+  ['language', ['settings', 'language', 'chooseLanguage', 'continue']],
 ]
 
 export default function SupportScreen({ onBack }) {
+  const t = useTranslation()
   const [expanded, setExpanded] = useState(null)
-  const [category, setCategory] = useState('Printing')
+  const [category, setCategory] = useState('print')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const sharing = useRef(false)
@@ -27,49 +29,49 @@ export default function SupportScreen({ onBack }) {
     setBusy(true)
     Keyboard.dismiss()
     try {
-      await Share.share({ title: 'Dell Print support', message: `Dell Print — Support request\nTopic: ${category}\n\n${message.trim()}` })
-    } catch { Alert.alert('Support', 'Could not open the share menu. Your message is still here; please try again.') }
+      await Share.share({ title: t('support'), message: [t('support'), t('topic') + ' · ' + t(category), '', message.trim()].join('\n') })
+    } catch { Alert.alert(t('support'), t('retry')) }
     finally { sharing.current = false; setBusy(false) }
   }
 
   return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={s.header}>
-      <Pressable accessibilityLabel="Back to settings" accessibilityRole="button" onPress={onBack} style={s.back}>
+      <Pressable accessibilityLabel={t('back')} accessibilityRole="button" onPress={onBack} style={[s.back, t.mirror]}>
         <Svg width={22} height={22} viewBox="0 0 24 24" fill="none"><Path d="m14 5-7 7 7 7" stroke={colors.settings.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
       </Pressable>
-      <Text accessibilityRole="header" style={s.heading}>Support</Text><View style={s.back} />
+      <Text accessibilityRole="header" style={s.heading}>{t('support')}</Text><View style={[s.back, t.mirror]} />
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <View style={s.intro}>
         <View style={s.icon}><Svg width={30} height={30} viewBox="0 0 24 24" fill="none"><Path d="M3 13v-2a9 9 0 0 1 18 0v6q0 4-5 4h-4M3 12h3v6H3ZM18 12h3v6h-3Z" stroke={colors.settings.icon} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg></View>
-        <Text style={s.introTitle}>How can we help?</Text>
-        <Text style={s.subtitle}>Find a quick answer or tell us about an issue.</Text>
+        <Text style={s.introTitle}>{t('helpTitle')}</Text>
+        <Text style={s.subtitle}>{t('supportHint')}</Text>
       </View>
-      <Text style={s.section}>Quick help</Text>
+      <Text style={s.section}>{t('quickHelp')}</Text>
       <View style={s.card}>{topics.map(([title, answer], index) => <View key={title}>
-        <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: expanded === index }}
+        <Pressable accessibilityRole="button" accessibilityLabel={t(title)} accessibilityState={{ expanded: expanded === index }}
           onPress={() => setExpanded(expanded === index ? null : index)} style={[s.topic, index > 0 && s.divider]}>
-          <Text style={s.topicTitle}>{title}</Text><Text style={s.plus}>{expanded === index ? '−' : '+'}</Text>
+          <Text style={s.topicTitle}>{t(title)}</Text><Text style={s.plus}>{expanded === index ? '−' : '+'}</Text>
         </Pressable>
-        {expanded === index && <Text style={s.answer}>{answer}</Text>}
+        {expanded === index && <Text style={s.answer}>{answer.map(key => t(key)).join(t.rtl ? ' ← ' : ' → ')}</Text>}
       </View>)}</View>
-      <Text style={s.section}>Report an issue</Text>
+      <Text style={s.section}>{t('report')}</Text>
       <View style={[s.card, s.form]}>
-        <Text style={s.label}>What do you need help with?</Text>
-        <View style={s.chips}>{['Printing', 'Scanner', 'App', 'Other'].map(name => <Pressable key={name}
-          accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: category === name }}
+        <Text style={s.label}>{t('topic')}</Text>
+        <View style={s.chips}>{['print', 'scanner', 'app', 'other'].map(name => <Pressable key={name}
+          accessibilityRole="radio" accessibilityLabel={t(name)} accessibilityState={{ checked: category === name }}
           onPress={() => setCategory(name)} style={[s.chip, category === name && s.selected]}>
-          <Text style={[s.chipText, category === name && s.selectedText]}>{name}</Text>
+          <Text style={[s.chipText, category === name && s.selectedText]}>{t(name)}</Text>
         </Pressable>)}</View>
-        <Text style={s.label}>Describe your issue</Text>
-        <TextInput accessibilityLabel="Describe your issue" multiline textAlignVertical="top" maxLength={2000}
-          value={message} onChangeText={setMessage} placeholder="What happened, and what were you trying to do?"
+        <Text style={s.label}>{t('describe')}</Text>
+        <TextInput accessibilityLabel={t('describe')} multiline textAlignVertical="top" maxLength={2000}
+          value={message} onChangeText={setMessage} placeholder={t('describe')}
           placeholderTextColor={colors.settings.muted} style={s.input} />
-        <Text style={s.counter}>{message.length}/2000</Text>
-        <Text style={s.note}>Choose an app and recipient in the share menu. Sharing does not automatically submit a support ticket.</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Share issue" disabled={!message.trim() || busy}
+        <Text style={s.counter}>{t.number(message.length)}/{t.number(2000)}</Text>
+        <Text style={s.note}>{t('shareHint')}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('share')} disabled={!message.trim() || busy}
           onPress={shareIssue} style={[s.button, (!message.trim() || busy) && s.disabled]}>
-          <Text style={s.buttonText}>{busy ? 'Opening…' : 'Share issue'}</Text>
+          <Text style={s.buttonText}>{busy ? t('opening') : t('share')}</Text>
         </Pressable>
       </View>
     </ScrollView>

@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -18,6 +19,7 @@ function Icon({ name, size = 24, color = colors.history.heading }) {
 }
 
 export default function HistoryScreen({ onOpenFiles, hasFiles }) {
+  const t = useTranslation()
   const [items, setItems] = useState([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState(null)
@@ -30,7 +32,7 @@ export default function HistoryScreen({ onOpenFiles, hasFiles }) {
     try {
       const next = await readHistory()
       if (alive.current) { setItems(next); setError(null) }
-    } catch { if (alive.current) setError('Could not load history. Tap refresh to try again.') }
+    } catch { if (alive.current) setError('retry') }
     finally { if (alive.current) setBusy(false) }
   }
   useEffect(() => {
@@ -49,43 +51,43 @@ export default function HistoryScreen({ onOpenFiles, hasFiles }) {
       setDeleted(true)
       clearTimeout(timer.current)
       timer.current = setTimeout(() => setDeleted(false), 2500)
-    } catch { Alert.alert('Print History', 'Could not delete history. Please try again.') }
+    } catch { Alert.alert(t('history'), t('retry')) }
     finally { if (alive.current) setBusy(false) }
   }
   function confirmDelete() {
     if (!items.length) return
-    Alert.alert('Delete print history?', 'This removes history entries. Your documents will stay on the phone.', [
-      { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: remove },
+    Alert.alert(t('deleteHistory'), t('keepFiles'), [
+      { text: t('cancel'), style: 'cancel' }, { text: t('delete'), style: 'destructive', onPress: remove },
     ])
   }
   return (
     <View style={s.screen}>
       <View style={s.header}>
-        <Text accessibilityRole="header" style={s.title}>Print History</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh history" disabled={busy} onPress={refresh} style={s.action}><Icon name="refresh" /></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Delete history" disabled={busy || !items.length} onPress={confirmDelete} style={s.action}><Icon name="delete" /></Pressable>
+        <Text accessibilityRole="header" style={s.title}>{t('history')}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('refresh')} disabled={busy} onPress={refresh} style={s.action}><Icon name="refresh" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('deleteHistory')} disabled={busy || !items.length} onPress={confirmDelete} style={s.action}><Icon name="delete" /></Pressable>
       </View>
-      {hasFiles && <Pressable accessibilityRole="button" onPress={onOpenFiles} style={s.filesButton}><Text style={s.filesText}>Open current files</Text></Pressable>}
+      {hasFiles && <Pressable accessibilityRole="button" onPress={onOpenFiles} style={s.filesButton}><Text style={s.filesText}>{t('current')}</Text></Pressable>}
       {items.length ? (
         <ScrollView contentContainerStyle={s.list}>
-          <Text style={s.note}>Print requests from this app. The printer does not report completion here.</Text>
+          <Text style={s.note}>{t('historyHint')}</Text>
           {items.map(item => <View style={s.item} key={item.id}>
             <Icon name="history" color={colors.history.icon} />
-            <View style={s.itemText}><Text style={s.fileName}>{item.title}</Text>
-              <Text style={s.date}>{new Date(item.created).toLocaleString()} · {item.transport === 'usb' ? 'Sent via USB' : 'Print dialog opened'}</Text>
+            <View style={s.itemText}><Text style={s.fileName}>{item.titleKey && t.has(item.titleKey) ? t(item.titleKey) : item.title}</Text>
+              <Text style={s.date}>{t.date(item.created, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {item.transport === 'usb' ? t('usbSent') : t('dialog')}</Text>
             </View>
           </View>)}
         </ScrollView>
       ) : (
         <View style={s.empty}>
           <Icon name="history" size={53} color={colors.history.icon} />
-          <Text style={s.emptyTitle}>{busy ? 'Loading history…' : error ? 'History unavailable' : 'No print history yet'}</Text>
-          <Text style={s.subtitle}>{error || 'Printed files will appear in a simple list here'}</Text>
+          <Text style={s.emptyTitle}>{busy ? t('loading') : error ? t('unavailable') : t('emptyHistory')}</Text>
+          <Text style={s.subtitle}>{t(error || 'historyHint')}</Text>
         </View>
       )}
       {deleted && <View accessibilityLiveRegion="polite" style={s.toast}>
         <View style={s.check}><Icon name="check" color={colors.onAccent} /></View>
-        <Text style={s.toastText}>Deleted</Text>
+        <Text style={s.toastText}>{t('deleted')}</Text>
       </View>}
     </View>
   )

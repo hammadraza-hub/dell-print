@@ -21,7 +21,7 @@ The test page has independent calibration colors in `colors.testPage`.
 
 The native launch theme uses the printer mark on white. After the first layout,
 `LaunchScreen.jsx` shows the branded card and moving loading bar for about
-two seconds, then fades into the language picker. This is a timed animation.
+two seconds, then fades into the first screen once startup preferences load.
 The tagline is display copy.
 
 The supplied phone/printer/Wi-Fi logo is redrawn as vector paths in
@@ -34,25 +34,36 @@ on the next user-requested native build.
 
 ## Language selection
 
-`LanguageScreen.jsx` opens after each cold launch and highlights the last
-confirmed country, defaulting to United States. Search by language or country,
-select a row and tap **Continue**. Settings on the print screen reopens the picker.
-The choice is stored on this device with AsyncStorage.
+The picker shows System default and 31 languages by native name. Search by language,
+country or locale. Continue saves the preference under `dellPrint.locale` on the
+device. Settings > Language changes it without resetting the current tab. Legacy
+country choices migrate once. PH and MY select Filipino and Malay, and NG selects
+Nigerian Pidgin. System mode resolves ordered device languages on startup and when
+returning to the foreground. Chinese script tags take priority. Taiwan, Hong Kong and Macao default to Traditional Chinese.
 
-`languages.js` maps the twelve country choices to nine languages for the
-print screen. The picker, plan preview and printable test document stay in English.
+`languages.js` contains the registry. The provider in `App.jsx` loads English and the
+selected offline catalog from `localization/messages`. Use `useTranslation()` for
+screen text and keep navigation, file names and imported text independent of UI
+labels. Urdu, Arabic and Persian use right-to-left layout without forcing a native restart.
+Run `npm run check:locales` for registry, catalog, placeholder and migration checks.
+
+Rebuild the native app to include the device-language module and the iOS
+permission strings. Existing builds can use the platform locale fallback. System
+dialogs follow the OS language, and existing artwork keeps its original lettering.
 
 ## Premium screen
 
-After the initial language selection, `PremiumScreen.jsx` opens with Monthly
-selected. Choosing Weekly, Monthly or Yearly updates the amount on Continue.
-The top-right close button appears after five seconds and opens the Printer
-home screen. Changing plans does not reset the timer. Changing the language from
-Settings returns directly to the previous tab.
+On the first launch, confirming the language opens `PremiumScreen.jsx` before Home.
+Premium also opens automatically on every third cold launch (3, 6, 9, …).
+Returning from the background and opening Premium manually leave the count unchanged.
+The top-right close button appears three seconds after Premium becomes visible.
+Monthly is selected by default. Changing plans updates the price without resetting
+the timer. Closing Premium returns to Home or to the tab that opened it.
 
 Prices, features and subscription copy are design examples. Continue shows a
 preview alert. Purchases, billing, restoration and subscription entitlements
-are not connected. The footer buttons show local information for this preview.
+are not connected. Privacy Policy opens the published URL in the browser.
+Terms & Conditions opens a shared in-app screen that also works offline.
 
 ## Printer home screen
 
@@ -182,7 +193,7 @@ The Files tab shows locally saved print requests (up to 200). Refresh reloads st
 
 ## Settings
 
-Settings is now a bottom navigation tab with General and Legal cards. Go Pro opens the existing premium screen. Language opens the country picker and returns to Settings with the saved choice. Configure support, store rating, privacy and terms destinations in settingsLinks.js; empty destinations show an availability message. All Settings colors are centralized in colors.js. No APK is generated for this update.
+Settings is a bottom navigation tab with General and Legal cards. Go Pro opens Premium. Language opens the country picker and returns to Settings with the saved choice. Configure the store rating and privacy links in `settingsLinks.js`. Settings and Premium both open `TermsScreen.jsx` for Terms & Conditions. Settings colors are centralized in `colors.js`.
 
 
 Settings Language now opens an 85% height bottom sheet over Settings with a dimmed backdrop, grab handle, close button, search and country list. Continue saves the draft choice; close, backdrop and Android Back discard it. The initial onboarding language screen remains full screen.

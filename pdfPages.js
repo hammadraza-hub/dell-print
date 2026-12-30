@@ -15,9 +15,18 @@ export async function photosToPdf(photos) {
   return pdf.save()
 }
 
+// Convert localized page numbers without changing document text or filenames.
+function pageInput(text) {
+  return text.replace(/[٠-٩۰-۹०-९০-৯௦-௯౦-౯๐-๙０-９]/g, digit => {
+    const code = digit.charCodeAt(0)
+    const zero = [0x660, 0x6f0, 0x966, 0x9e6, 0xbe6, 0xc66, 0xe50, 0xff10].find(base => code >= base && code < base + 10)
+    return String(code - zero)
+  }).replace(/[،，、]/g, ',').replace(/[－–]/g, '-')
+}
+
 export function pageIndexes(text, total) {
   const result = new Set()
-  for (const part of text.split(',')) {
+  for (const part of pageInput(text).split(',')) {
     const range = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/)
     if (!range) throw new Error('Enter page numbers separated by commas, or a range like 2-4.')
     const start = Number(range[1])
@@ -55,7 +64,7 @@ export async function preparePages(action, documents, text) {
   const all = pdf.getPageIndices()
   const make = pages => copyPages([{ pdf, pages }])
   if (action === 'split') {
-    const at = Number(text)
+    const at = Number(pageInput(text))
     if (!Number.isInteger(at) || at < 1 || at >= all.length) {
       throw new Error('Enter a page number before the last page.')
     }

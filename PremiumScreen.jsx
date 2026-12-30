@@ -1,29 +1,26 @@
+import { useTranslation } from './localization'
 import colors from './colors'
 import { useEffect, useState } from 'react'
 import { Alert, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { FeatureIcon, Mark, Medal } from './PremiumIcons'
+import { openPrivacyPolicy } from './settingsLinks'
+import TermsScreen from './TermsScreen'
 
 const features = [
-  { icon: 'printer', title: 'Unlimited Printing' },
-  { icon: 'scan', title: 'Unlimited Document Scan' },
-  { icon: 'pdf', title: 'All PDF Tools', basic: true },
-  { icon: 'grid', title: 'Printables Library', basic: true },
-  { icon: 'ads', title: 'Ad-Free Experience' },
+  { icon: 'printer', title: 'unlimitedPrint' },
+  { icon: 'scan', title: 'unlimitedScan' },
+  { icon: 'pdf', title: 'allPdf', basic: true },
+  { icon: 'grid', title: 'library', basic: true },
+  { icon: 'ads', title: 'noAds' },
 ]
 
 const plans = [
-  { name: 'Weekly', price: 'Rs 850', detail: 'Flexible short-term access' },
-  { name: 'Monthly', price: 'Rs 1,950', detail: 'Full access, cancel anytime', badge: 'MOST POPULAR' },
-  { name: 'Yearly', price: 'Rs 3,900', detail: 'Save 91% vs weekly', badge: 'BEST VALUE' },
+  { name: 'weekly', price: 'Rs 850', detail: 'flexible' },
+  { name: 'monthly', price: 'Rs 1,950', detail: 'cancelAny', badge: 'popular' },
+  { name: 'yearly', price: 'Rs 3,900', detail: 'discount', badge: 'value' },
 ]
-
-const notices = {
-  'Privacy Policy': 'This preview stores your language preference on this device. No payment information is collected.',
-  'Restore Purchases': 'Store purchases and restoration are unavailable in this preview.',
-  'Terms of Use': 'These plans are examples. This preview cannot start or renew a subscription.',
-}
 
 function Gradient({ style, children }) {
   return (
@@ -34,18 +31,19 @@ function Gradient({ style, children }) {
 }
 
 function Comparison() {
+  const t = useTranslation()
   return (
     <View style={styles.comparison}>
       <View style={styles.row}>
         <View style={styles.spacer} />
-        <Text style={styles.columnTitle}>PREMIUM</Text>
-        <Text style={styles.columnTitle}>BASIC</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.columnTitle}>{t('premium')}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.columnTitle}>{t('basic')}</Text>
       </View>
       {features.map(({ icon, title, basic }) => (
         <View key={icon} style={[styles.row, styles.feature]} accessible
-          accessibilityLabel={title + (basic ? ', Premium and Basic' : ', Premium only')}>
+          accessibilityLabel={[t(title), t('premium'), basic && t('basic')].filter(Boolean).join(', ')}>
           <View style={styles.icon}><FeatureIcon name={icon} /></View>
-          <Text style={styles.featureName}>{title}</Text>
+          <Text style={styles.featureName}>{t(title)}</Text>
           <View style={styles.column}><Mark /></View>
           <View style={styles.column}><Mark type={basic ? 'check' : 'dash'} /></View>
         </View>
@@ -55,11 +53,12 @@ function Comparison() {
 }
 
 function PlanOption({ plan, checked, onSelect }) {
+  const t = useTranslation()
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked }}
-      accessibilityLabel={[plan.name, plan.price, plan.detail, plan.badge].filter(Boolean).join(', ')}
+      accessibilityLabel={[t(plan.name), plan.price, t(plan.detail), plan.badge && t(plan.badge)].filter(Boolean).join(', ')}
       onPress={onSelect}
       style={({ pressed }) => [styles.plan, checked && styles.selected, pressed && styles.pressed]}
     >
@@ -70,28 +69,31 @@ function PlanOption({ plan, checked, onSelect }) {
       )}
       <View style={styles.spacer}>
         <View style={[styles.row, styles.nameRow]}>
-          <Text style={styles.planName}>{plan.name}</Text>
-          {plan.badge && <Gradient style={styles.badge}><Text style={styles.badgeText}>{plan.badge}</Text></Gradient>}
+          <Text style={styles.planName}>{t(plan.name)}</Text>
+          {plan.badge && <Gradient style={styles.badge}><Text style={styles.badgeText}>{t(plan.badge)}</Text></Gradient>}
         </View>
-        <Text style={[styles.detail, plan.name === 'Yearly' && styles.discount]}>{plan.detail}</Text>
+        <Text style={[styles.detail, plan.name === 'yearly' && styles.discount]}>{t(plan.detail)}</Text>
       </View>
       <Text style={styles.price}>{plan.price}</Text>
     </Pressable>
   )
 }
 
-export default function PremiumScreen({ onSkip }) {
+export default function PremiumScreen({ onSkip, visible = true }) {
+  const t = useTranslation()
   const [plan, setPlan] = useState(plans[1])
   const [canSkip, setCanSkip] = useState(false)
+  const [termsOpen, setTermsOpen] = useState(false)
 
   useEffect(() => {
-    const timer = setTimeout(() => setCanSkip(true), 5000)
+    if (!visible) return
+    const timer = setTimeout(() => setCanSkip(true), 3000)
     return () => clearTimeout(timer)
-  }, [])
+  }, [visible])
 
   function previewPlan() {
-    Alert.alert(plan.name + ' · ' + plan.price,
-      'This is a preview. No subscription has started and no payment was taken.')
+    Alert.alert(t(plan.name) + ' · ' + plan.price,
+      t('previewOnly'))
   }
 
   return (
@@ -101,8 +103,8 @@ export default function PremiumScreen({ onSkip }) {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.heading}>
             <Medal />
-            <Text accessibilityRole="header" style={styles.title}>START LIKE A PRO</Text>
-            <Text style={styles.subtitle}>Print, scan, and use every tool with no ads</Text>
+            <Text accessibilityRole="header" style={styles.title}>{t('proTitle')}</Text>
+            <Text style={styles.subtitle}>{t('proHint')}</Text>
           </View>
           <Comparison />
           <View style={styles.plans}>
@@ -113,34 +115,39 @@ export default function PremiumScreen({ onSkip }) {
           <View style={styles.footer}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={'Continue · ' + plan.price}
+              accessibilityLabel={t('continue') + ' · ' + plan.price}
               onPress={previewPlan}
               style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
             >
               <Gradient style={styles.ctaFill}>
-                <Text style={styles.ctaText}>Continue  ·  {plan.price}</Text>
+                <Text style={styles.ctaText}>{t('continue')}  ·  {plan.price}</Text>
               </Gradient>
             </Pressable>
             <Text style={styles.notice}>
-              Subscription auto-renews until canceled. Cancel anytime to avoid future charges.
+              {t('previewOnly')}
             </Text>
             <View style={styles.links}>
-              {Object.entries(notices).map(([title, text]) => (
-                <Pressable accessibilityRole="button" key={title} onPress={() => Alert.alert(title, text)}
-                  style={styles.linkButton}>
-                  <Text style={styles.link}>{title}</Text>
-                </Pressable>
-              ))}
+              <Pressable accessibilityRole="link" onPress={() => openPrivacyPolicy(t)} style={styles.linkButton}>
+                <Text style={styles.link}>{t('privacy')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={styles.linkButton}
+                onPress={() => Alert.alert(t('restore'), t('unavailable'))}>
+                <Text style={styles.link}>{t('restore')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setTermsOpen(true)} style={styles.linkButton}>
+                <Text style={styles.link}>{t('terms')}</Text>
+              </Pressable>
             </View>
           </View>
         </ScrollView>
         {canSkip && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Skip premium"
+          <Pressable accessibilityRole="button" accessibilityLabel={t('close')}
             onPress={onSkip} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
             <Mark type="close" size={22} color={colors.premium.close} />
           </Pressable>
         )}
       </View>
+      {termsOpen && <TermsScreen onClose={() => setTermsOpen(false)} />}
     </SafeAreaView>
   )
 }
@@ -186,11 +193,11 @@ const styles = StyleSheet.create({
   ctaFill: { alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 10, padding: 8 },
   ctaText: { color: colors.onAccent, fontWeight: '700', fontSize: 14, textAlign: 'center' },
   notice: { color: muted, fontSize: 9.5, lineHeight: 12.5, textAlign: 'center', paddingHorizontal: 6, marginTop: 5 },
-  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 18, marginTop: 2 },
+  links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 10, marginTop: 2 },
   linkButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
-  link: { color: muted, fontSize: 10, fontWeight: '500', textDecorationLine: 'underline' },
+  link: { color: muted, fontSize: 11, fontWeight: '500', textDecorationLine: 'underline' },
   close: {
-    position: 'absolute', right: 6, top: 0, width: 44, height: 44,
+    position: 'absolute', end: 6, top: 0, width: 44, height: 44,
     alignItems: 'center', justifyContent: 'center',
   },
   pressed: { opacity: 0.7 },

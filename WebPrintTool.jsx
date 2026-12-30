@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useRef, useState } from 'react'
 import { findNodeHandle, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -16,6 +17,7 @@ function validAddress(value) {
 }
 
 export default function WebPrintTool({ Action, busy, run }) {
+  const t = useTranslation()
   const [address, setAddress] = useState('')
   const [url, setUrl] = useState('')
   const [current, setCurrent] = useState('')
@@ -36,23 +38,23 @@ export default function WebPrintTool({ Action, busy, run }) {
 
   async function print() {
     if (!printer) throw new Error('Install the latest native build to print a web page.')
-    if (await printer.printPage(findNodeHandle(host.current))) await recordPrint('Web page', 'system')
+    if (await printer.printPage(findNodeHandle(host.current))) await recordPrint({ key: 'web' }, 'system')
   }
 
   return (
     <>
-      <Text style={s.body}>Preview a secure web page here and print it with the system print dialog.</Text>
-      {Platform.OS === 'android' && <Text style={s.body}>JavaScript is off in this preview. Some interactive sites may not display.</Text>}
-      <TextInput style={s.input} accessibilityLabel="Web address" placeholder="https://example.com"
+      <Text style={s.body}>{t('webHint')}</Text>
+      {Platform.OS === 'android' && <Text style={s.body}>{t('jsOff')}</Text>}
+      <TextInput style={[s.input, { direction: 'ltr', textAlign: 'left' }]} accessibilityLabel={t('webAddress')} placeholder="https://example.com"
         placeholderTextColor={colors.files.placeholder} keyboardType="url" autoCorrect={false}
         autoCapitalize="none" value={address} onChangeText={setAddress} onSubmitEditing={() => run(open)} />
-      <Action label="Preview page" disabled={busy || !address.trim()} onPress={() => run(open)} />
+      <Action label={t('preview')} disabled={busy || !address.trim()} onPress={() => run(open)} />
       {url !== '' && <Modal visible animationType="slide" onRequestClose={() => !busy && setUrl('')}>
-        <SafeAreaView style={s.screen}>
+        <SafeAreaView style={[s.screen, { direction: t.direction }]}>
           <View style={s.bar}>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setUrl('')}><Text style={s.link}>Close</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setUrl('')}><Text style={s.link}>{t('close')}</Text></Pressable>
             <Text numberOfLines={1} style={s.address}>{current}</Text>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => browser.current?.reload()}><Text style={s.link}>Reload</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => browser.current?.reload()}><Text style={s.link}>{t('refresh')}</Text></Pressable>
           </View>
           <View ref={host} collapsable={false} style={s.page}>
             <WebView ref={browser} source={{ uri: url }} incognito thirdPartyCookiesEnabled={false}
@@ -66,8 +68,8 @@ export default function WebPrintTool({ Action, busy, run }) {
               onError={() => setFailed(true)} startInLoadingState />
           </View>
           <View style={s.footer}>
-            {failed && <Text style={s.body}>Page failed to load. Check the address or try again.</Text>}
-            <Action label="Print page" disabled={busy || !ready || failed} onPress={() => run(print)} />
+            {failed && <Text style={s.body}>{t('linkError')}</Text>}
+            <Action label={t('print')} disabled={busy || !ready || failed} onPress={() => run(print)} />
           </View>
         </SafeAreaView>
       </Modal>}

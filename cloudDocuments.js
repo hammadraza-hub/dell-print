@@ -89,7 +89,7 @@ export async function listCloud(service, account, search, pageToken) {
       const metadata = await readJson(gmail + '/' + encode(id) +
         '?format=metadata&metadataHeaders=Subject&metadataHeaders=From&fields=payload(headers)', headers)
       const header = key => metadata.payload?.headers?.find(h => h.name.toLowerCase() === key)?.value
-      return { id, name: header('subject') || 'No subject', detail: header('from'), isMail: true }
+      return { id, name: header('subject'), detail: header('from'), isMail: true }
     }))
     return { items, next: data.nextPageToken }
   }

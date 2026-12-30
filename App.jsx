@@ -1,10 +1,12 @@
 import colors from './colors'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LaunchScreen from './LaunchScreen'
 import LanguageScreen from './LanguageScreen'
 import PremiumScreen from './PremiumScreen'
 import HomeScreen from './HomeScreen'
-import { countryFor, messages } from './languages'
+import { languageFor, localeKey, readPreference } from './languages'
+import { LanguageContext, useLocale, useTranslation } from './localization'
+import { translator } from './localization/translator'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context'
 import { Alert, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native'
@@ -18,77 +20,102 @@ function Printer() {
   )
 }
 
-const preferenceKey = 'dellPrint.country'
+const launchCountKey = 'dellPrint.launchCount'
+
+async function countLaunch() {
+  const previous = Number(await AsyncStorage.getItem(launchCountKey))
+  const count = Number.isSafeInteger(previous) && previous >= 0 ? previous + 1 : 1
+  await AsyncStorage.setItem(launchCountKey, String(count))
+  return count
+}
 
 export default function App() {
   const [launching, setLaunching] = useState(true)
-  const [screen, setScreen] = useState('language')
+  const startup = useRef(null)
+  const [route, setRoute] = useState(null)
   const [selected, setSelected] = useState(null)
-  const [draftCountry, setDraftCountry] = useState('US')
-  const country = countryFor(selected)
+  const [draft, setDraft] = useState('system')
+  const screen = route && !selected ? 'language' : route
+  const locale = useLocale(selected)
+  const activeLocale = route ? locale : 'en'
+  const t = useMemo(() => translator(activeLocale), [activeLocale])
+  const current = languageFor(locale)
+  const languageName = selected === 'system' ? t('system') + ' · ' + current.name : current.name
   const finishLaunch = useCallback(() => setLaunching(false), [])
 
   useEffect(() => {
-    AsyncStorage.getItem(preferenceKey)
-      .then(code => setSelected(current => current ?? countryFor(code).code))
-      .catch(() => setSelected(current => current ?? 'US'))
+    let active = true
+    // Reuse the same launch if React replays the effect.
+    startup.current ??= Promise.all([
+      readPreference(AsyncStorage).catch(() => null),
+      countLaunch().catch(() => null),
+    ])
+    startup.current.then(([code, count]) => {
+      if (!active) return
+      if (code) setSelected(code)
+      const showPremium = count === 1 || (count !== null && count % 3 === 0)
+      setRoute(showPremium ? 'premium' : 'home')
+    })
+    return () => { active = false }
   }, [])
 
   function confirmLanguage() {
-    const code = screen === 'settings' ? draftCountry : country.code
-    setSelected(code)
-    setScreen(screen === 'settings' ? 'home' : 'premium')
-    AsyncStorage.setItem(preferenceKey, code).catch(() => {
-      Alert.alert('Language preference', 'Your choice will only apply to this session.')
+    setSelected(draft)
+    if (screen === 'settings') setRoute('home')
+    AsyncStorage.setItem(localeKey, draft).catch(() => {
+      const next = translator(draft === 'system' ? locale : draft)
+      Alert.alert(next('language'), next('sessionOnly'))
     })
   }
 
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <View style={{ flex: 1 }} pointerEvents={launching ? 'none' : 'auto'}
-        accessibilityElementsHidden={launching}
-        importantForAccessibility={launching ? 'no-hide-descendants' : 'auto'}>
-        {screen === 'language' && (
-          <LanguageScreen selected={country.code} onSelect={setSelected} onContinue={confirmLanguage} />
-        )}
-        {(screen === 'premium' || screen === 'plans') && <PremiumScreen onSkip={() => setScreen('home')} />}
-        {['home', 'settings', 'plans'].includes(screen) && (
-          <View style={{ flex: 1, display: screen === 'home' || screen === 'settings' ? 'flex' : 'none' }}>
-            <HomeScreen
-              countryName={country.name}
-              copy={messages[country.language]}
-              onPremium={() => setScreen('plans')}
-              onSettings={() => { setDraftCountry(country.code); setScreen('settings') }}
-              printables={<PrintScreen copy={messages[country.language]} />}
-            />
-          </View>
-        )}
-        {screen === 'settings' && <Modal transparent animationType="slide" statusBarTranslucent
-          onRequestClose={() => setScreen('home')}>
-          <View style={styles.sheetOverlay}>
-            <Pressable style={StyleSheet.absoluteFillObject} accessibilityLabel="Dismiss language" accessibilityRole="button" onPress={() => setScreen('home')} />
-            <View style={styles.languageSheet} accessibilityViewIsModal>
-              <LanguageScreen sheet selected={draftCountry} onSelect={setDraftCountry}
-                onContinue={confirmLanguage} onClose={() => setScreen('home')} />
+      <LanguageContext.Provider value={t}>
+        <View style={{ flex: 1, direction: t.direction }} pointerEvents={launching ? 'none' : 'auto'}
+          accessibilityElementsHidden={launching}
+          importantForAccessibility={launching ? 'no-hide-descendants' : 'auto'}>
+          {screen === 'language' && (
+            <LanguageScreen selected={draft} onSelect={setDraft} onContinue={confirmLanguage} />
+          )}
+          {(screen === 'premium' || screen === 'plans') && <PremiumScreen visible={!launching} onSkip={() => setRoute('home')} />}
+          {['home', 'settings', 'plans'].includes(screen) && (
+            <View style={{ flex: 1, display: screen === 'home' || screen === 'settings' ? 'flex' : 'none' }}>
+              <HomeScreen
+                languageName={languageName}
+                onPremium={() => setRoute('plans')}
+                onSettings={() => { setDraft(selected); setRoute('settings') }}
+                printables={<PrintScreen />}
+              />
             </View>
-          </View>
-        </Modal>}
-      </View>
-      {launching && <LaunchScreen onFinish={finishLaunch} />}
+          )}
+          {screen === 'settings' && <Modal transparent animationType="slide" statusBarTranslucent
+            onRequestClose={() => setRoute('home')}>
+            <View style={[styles.sheetOverlay, { direction: t.direction }]}>
+              <Pressable style={StyleSheet.absoluteFillObject} accessibilityLabel={t('close')} accessibilityRole="button" onPress={() => setRoute('home')} />
+              <View style={styles.languageSheet} accessibilityViewIsModal>
+                <LanguageScreen sheet selected={draft} onSelect={setDraft}
+                  onContinue={confirmLanguage} onClose={() => setRoute('home')} />
+              </View>
+            </View>
+          </Modal>}
+        </View>
+        {launching && <LaunchScreen ready={route !== null} onFinish={finishLaunch} />}
+      </LanguageContext.Provider>
     </SafeAreaProvider>
   )
 }
 
-function PrintScreen({ copy }) {
+function PrintScreen() {
+  const t = useTranslation()
   const [opening, setOpening] = useState(false)
 
   async function printTestPage() {
     setOpening(true)
     try {
-      await Print.printAsync({ html: testPage }, 'Printer test page')
+      await Print.printAsync({ html: testPage(t) }, { key: 'testPage' })
     } catch (error) {
       if (!/cancel|did not complete/i.test(error.message)) {
-        Alert.alert(copy.error, error.message)
+        Alert.alert(t('printError'), t.error(error))
       }
     } finally {
       setOpening(false)
@@ -100,14 +127,14 @@ function PrintScreen({ copy }) {
       <StatusBar barStyle={colors.statusBar} />
       <Printer />
       <Text accessibilityRole="header" style={styles.title}>Dell Print</Text>
-      <Text style={styles.subtitle}>{copy.description}</Text>
+      <Text style={styles.subtitle}>{t('testHint')}</Text>
       <Pressable
         accessibilityRole="button"
         disabled={opening}
         onPress={printTestPage}
         style={({ pressed }) => [styles.button, (pressed || opening) && styles.pressed]}
       >
-        <Text style={styles.label}>{opening ? copy.opening : copy.print}</Text>
+        <Text style={styles.label}>{opening ? t('opening') : t('testPrint')}</Text>
       </Pressable>
     </ScrollView>
   )

@@ -99,7 +99,7 @@ const colors = {
     selected: primary + '08',
     pressedRow: primary + '12',
     country: '#101010',
-    check: primary,
+    check: '#16A34A',
     empty: '#656d7b',
     button: primary,
     pressedButton: primary,

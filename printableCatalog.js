@@ -2,7 +2,7 @@
 function collection(id, title, entries, photo = false) {
   const personalize = photo || id === 'birthday' || id === 'kids'
   const items = entries.map(([name, image], index) => ({
-    id: id + '-' + index, title: name, image, photo, personalize,
+    id: id + '-' + index, title: name, titleKey: id + index, image, photo, personalize,
   }))
   return { id, title, items }
 }
@@ -144,7 +144,7 @@ const yearly = calendars.map(([year, image]) => ({
   id: 'year-' + year, title: String(year), image,
 }))
 const monthly = calendars.flatMap(([year, , images]) => images.map((image, index) => ({
-  id: year + '-' + index, year, title: months[index] + ' ' + year, image,
+  id: year + '-' + index, year, month: index, title: months[index] + ' ' + year, image,
 })))
 const overviews = [
   { id: 'all-years', title: '2027–2035 overview', image: require('./assets/printables/calendars/preview-all-years.jpg') },

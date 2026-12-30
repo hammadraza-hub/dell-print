@@ -1,3 +1,4 @@
+import { useTranslation } from './localization'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, AppState, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera'
@@ -7,13 +8,13 @@ import ScannerIcon from './ScannerIcons'
 import colors from './colors'
 
 const modes = ['QR Code', 'Book', 'Document', 'ID Card', 'Passport']
-const hints = {
-  'QR Code': 'Point at a QR code', Book: 'Open the book flat in the frame',
-  Document: 'Fit the document within the frame', 'ID Card': 'Fit the card within the frame',
-  Passport: 'Fit the photo page within the frame',
+export const scanKeys = {
+  'QR Code': 'qr', Book: 'book', Document: 'document', 'ID Card': 'idCard',
+  Passport: 'passport', Gallery: 'gallery',
 }
 
 export default function ScanCamera({ initialMode, onClose, onPhoto }) {
+  const t = useTranslation()
   const [mode, setMode] = useState(initialMode)
   const [permission, requestPermission] = useCameraPermissions()
   const [flash, setFlash] = useState(false)
@@ -53,7 +54,7 @@ export default function ScanCamera({ initialMode, onClose, onPhoto }) {
     try {
       const photo = await camera.current?.takePictureAsync({ quality: 0.9, base64: true })
       if (photo) await onPhoto(photo, mode)
-    } catch (error) { Alert.alert('Camera', error.message) }
+    } catch (error) { Alert.alert(t('camera'), t.error(error)) }
     finally { setBusy(false); locked.current = false }
   }
   function shutter() {
@@ -83,10 +84,10 @@ export default function ScanCamera({ initialMode, onClose, onPhoto }) {
         if (qr) {
           const codes = await scanFromURLAsync(chosen.assets[0].uri, ['qr'])
           if (codes.length) setResult(codes[0].data)
-          else Alert.alert('QR Code', 'No QR code found in this photo.')
+          else Alert.alert(t('qr'), t('noMatch'))
         } else await onPhoto(chosen.assets[0], mode)
       }
-    } catch (error) { Alert.alert('Gallery', error.message) }
+    } catch (error) { Alert.alert(t('gallery'), t.error(error)) }
     finally { locked.current = false; setBusy(false) }
   }
   function changeMode(next) {
@@ -100,59 +101,59 @@ export default function ScanCamera({ initialMode, onClose, onPhoto }) {
   const canOpen = result && /^https?:\/\//i.test(result)
   return (
     <Modal visible animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
-      <View style={s.screen}>
+      <View style={[s.screen, { direction: t.direction }]}>
         {permission?.granted && active && !result && (
           <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back"
             flash={flash ? 'on' : 'off'} enableTorch={qr && flash} autofocus="on"
             onCameraReady={() => setReady(true)}
-            onMountError={() => { setReady(false); Alert.alert('Camera', 'Camera unavailable. Try Gallery or reopen the scanner.') }}
+            onMountError={() => { setReady(false); Alert.alert(t('camera'), t('unavailable')) }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             onBarcodeScanned={qr ? ({ data }) => {
               if (!qrSeen.current) { qrSeen.current = true; setResult(data) }
             } : undefined} />
         )}
         {!permission?.granted && <View style={s.permission}>
-          <Text style={s.text}>Allow camera access to scan a document.</Text>
+          <Text style={s.text}>{t('cameraPermission')}</Text>
           <Pressable style={s.pill} onPress={() => permission?.canAskAgain === false ? Linking.openSettings() : requestPermission()}>
-            <Text style={s.text}>{permission?.canAskAgain === false ? 'Open Settings' : 'Allow camera'}</Text>
+            <Text style={s.text}>{permission?.canAskAgain === false ? t('settings') : t('allowCamera')}</Text>
           </Pressable>
         </View>}
         <View style={[s.top, { top: insets.top + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close scanner" disabled={busy} onPress={close} style={s.round}><Text style={s.close}>×</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('close')} disabled={busy} onPress={close} style={s.round}><Text style={s.close}>×</Text></Pressable>
           <View style={s.topRight}>
-            <Pressable accessibilityRole="button" accessibilityLabel={flash ? 'Flash on' : 'Flash off'} onPress={() => setFlash(!flash)} style={s.round}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('flash')} accessibilityState={{ selected: flash }} onPress={() => setFlash(!flash)} style={s.round}>
               <Text style={s.text}>{flash ? 'ϟ' : 'ϟ̸'}</Text>
             </Pressable>
-            {!qr && <Pressable accessibilityRole="button" accessibilityLabel="Capture timer" disabled={busy || count !== null}
-              onPress={() => setTimer(!timer)} style={s.pill}><Text style={s.text}>↻  {timer ? '3 sec' : 'Manual'}</Text></Pressable>}
+            {!qr && <Pressable accessibilityRole="button" accessibilityLabel={t('timer')} disabled={busy || count !== null}
+              onPress={() => setTimer(!timer)} style={s.pill}><Text style={s.text}>↻  {timer ? t.number(3) + ' s' : t('manual')}</Text></Pressable>}
           </View>
         </View>
         {permission?.granted && !result && <View pointerEvents="none" style={[s.guide, { top: height * 0.46 - frameHeight / 2 }]}>
-          <View style={s.hint}><Text style={s.text}>{hints[mode]}</Text></View>
+          <View style={s.hint}><Text style={s.text}>{t(qr ? 'qrHint' : 'frame')}</Text></View>
           <View style={[s.frame, { width: frameWidth, height: frameHeight, borderRadius: qr ? 0 : mode === 'Passport' ? 8 : 22 }, qr && { borderWidth: 0 }]}>
             {qr && ['tl', 'tr', 'bl', 'br'].map(corner => <View key={corner} style={[s.corner, s[corner]]} />)}
             {mode === 'Book' && <View style={s.bookLine} />}
             {mode === 'Passport' && <View style={s.passportLine} />}
-            {count !== null && <Text style={s.count}>{count}</Text>}
+            {count !== null && <Text style={s.count}>{t.number(count)}</Text>}
           </View>
-          {qr && <Text style={[s.text, s.qrHint]}>Auto-detects — no need to tap</Text>}
+          {qr && <Text style={[s.text, s.qrHint]}>{t('automatic')}</Text>}
         </View>}
         {result && <View style={s.result}>
-          <Text style={s.text}>QR Code</Text>
+          <Text style={s.text}>{t('qr')}</Text>
           <ScrollView><Text selectable style={s.text}>{result}</Text></ScrollView>
-          {canOpen && <Pressable style={s.pill} onPress={() => Linking.openURL(result).catch(() => Alert.alert('QR Code', 'Unable to open this link.'))}><Text style={s.text}>Open link</Text></Pressable>}
-          <Pressable style={s.pill} onPress={() => { qrSeen.current = false; setReady(false); setResult(null) }}><Text style={s.text}>Scan again</Text></Pressable>
+          {canOpen && <Pressable style={s.pill} onPress={() => Linking.openURL(result).catch(() => Alert.alert(t('qr'), t('linkError')))}><Text style={s.text}>{t('openLink')}</Text></Pressable>}
+          <Pressable style={s.pill} onPress={() => { qrSeen.current = false; setReady(false); setResult(null) }}><Text style={s.text}>{t('again')}</Text></Pressable>
         </View>}
         <View style={[s.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <View style={s.modes}>{modes.map(name => (
             <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: mode === name }} onPress={() => changeMode(name)} style={s.mode}>
-              <Text style={[s.modeText, mode === name && s.selected]}>{name}</Text>
+              <Text style={[s.modeText, mode === name && s.selected]}>{t(scanKeys[name])}</Text>
               {mode === name && <View style={s.underline} />}
             </Pressable>
           ))}</View>
           <View style={s.captureRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Choose photo" disabled={busy || count !== null} onPress={gallery} style={s.round}><ScannerIcon name="Gallery" color={colors.camera.foreground} /></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Take photo" disabled={!ready || busy || qr || count !== null} onPress={shutter} style={[s.shutter, busy && { opacity: 0.5 }]}><View style={s.shutterFill} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('pickPhoto')} disabled={busy || count !== null} onPress={gallery} style={s.round}><ScannerIcon name="Gallery" color={colors.camera.foreground} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('takePhoto')} disabled={!ready || busy || qr || count !== null} onPress={shutter} style={[s.shutter, busy && { opacity: 0.5 }]}><View style={s.shutterFill} /></Pressable>
             <View style={{ width: 46 }} />
           </View>
         </View>
