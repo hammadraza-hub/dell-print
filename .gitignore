@@ -1,0 +1,35 @@
+node_modules/
+.expo/
+dist/
+/android/
+/ios/
+**/build/
+**/.cxx/
+*.local
+*.log
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+.DS_Store
+
+# Build files
+*.apk
+*.aab
+*.apks
+.gradle/
+local.properties
+key.properties
+
+# Sensitive files
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.key
+
+# IDE files
+.vscode/
+.idea/

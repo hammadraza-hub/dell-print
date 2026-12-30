@@ -1,0 +1,64 @@
+{
+  "expo": {
+    "name": "Print Studio",
+    "slug": "dell-print",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "android": {
+      "package": "printer.printerscanner.mobileprint",
+      "blockedPermissions": ["android.permission.WRITE_CONTACTS"],
+      "versionCode": 2
+    },
+    "ios": {
+      "bundleIdentifier": "printer.printerscanner.mobileprint",
+      "supportsTablet": true
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/printer.png",
+          "imageWidth": 90
+        }
+      ],
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan documents and QR codes.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      ["expo-contacts", { "contactsPermission": "Choose contact details to review and print." }],
+      ["expo-sharing", {
+        "android": {
+          "enabled": true,
+          "singleShareMimeTypes": ["application/pdf", "image/jpeg", "image/png"],
+          "multipleShareMimeTypes": ["application/pdf", "image/jpeg", "image/png"]
+        },
+        "ios": {
+          "enabled": true,
+          "activationRule": { "supportsFileWithMaxCount": 10, "supportsImageWithMaxCount": 10 }
+        }
+      }],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a picture of a document to print it.",
+          "microphonePermission": false,
+          "photosPermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7c6b02be-a5aa-41c1-bc07-97e520afdd4b"
+      }
+    }
+  }
+}
